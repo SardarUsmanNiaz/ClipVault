@@ -1,0 +1,183 @@
+import { Theme } from "theme.slint";
+import { HistoryPage, ClipRow, Preview } from "history.slint";
+import { SettingsPage } from "settings.slint";
+import { TextButton } from "widgets.slint";
+
+export { Theme, ClipRow, Preview }
+
+export component AppWindow inherits Window {
+    in property <[ClipRow]> rows;
+    in property <Preview> preview;
+    in-out property <bool> paused;
+    in property <bool> history-empty;
+    in-out property <bool> settings-open;
+
+    in property <string> message;
+    in property <string> message-action;
+
+    in property <bool> start-with-windows;
+    in property <[string]> hotkeys;
+    in property <int> hotkey-index;
+    in property <string> hotkey-problem;
+    in property <[string]> keep-options;
+    in property <int> keep-index;
+    in property <[string]> excluded-apps;
+    in property <string> last-app;
+    in property <string> storage;
+    in property <string> version;
+
+    callback search(query: string, filter: string);
+    callback select(index: int);
+    callback paste(index: int, plain: bool);
+    callback copy(index: int);
+    callback toggle-pin(index: int);
+    callback delete(index: int);
+    callback message-action-clicked;
+    callback toggle-pause;
+    callback dismiss;
+    callback settings-opened;
+    callback set-start-with-windows(bool);
+    callback set-hotkey(index: int);
+    callback set-keep(index: int);
+    callback exclude-app(name: string);
+    callback include-app(index: int);
+    callback clear(keep-pinned: bool);
+
+    /// Called each time the window appears, so it always starts fresh.
+    public function opened() {
+        root.settings-open = false;
+        history.reset();
+    }
+
+    public function show-settings() {
+        root.settings-open = true;
+        root.settings-opened();
+        settings.take-focus();
+    }
+
+    /// Keeps the selection valid after the list changed.
+    public function reselect() {
+        history.go-to(history.selected);
+    }
+
+    title: "ClipVault";
+    icon: @image-url("../assets/icon.svg");
+    width: 820px;
+    height: 560px;
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.background;
+    default-font-family: "Segoe UI Variable Text";
+    default-font-size: 14px;
+
+    history := HistoryPage {
+        width: 100%;
+        height: 100%;
+        visible: !root.settings-open;
+        rows: root.rows;
+        preview: root.preview;
+        paused: root.paused;
+        history-empty: root.history-empty;
+        hotkey: root.hotkeys[root.hotkey-index];
+        search(query, filter) => { root.search(query, filter); }
+        select(index) => { root.select(index); }
+        paste(index, plain) => { root.paste(index, plain); }
+        copy(index) => { root.copy(index); }
+        toggle-pin(index) => { root.toggle-pin(index); }
+        delete(index) => { root.delete(index); }
+        toggle-pause => { root.toggle-pause(); }
+        open-settings => { root.show-settings(); }
+        dismiss => { root.dismiss(); }
+    }
+
+    settings := SettingsPage {
+        width: 100%;
+        height: 100%;
+        visible: root.settings-open;
+        start-with-windows: root.start-with-windows;
+        hotkeys: root.hotkeys;
+        hotkey-index: root.hotkey-index;
+        hotkey-problem: root.hotkey-problem;
+        keep-options: root.keep-options;
+        keep-index: root.keep-index;
+        excluded-apps: root.excluded-apps;
+        last-app: root.last-app;
+        storage: root.storage;
+        version: root.version;
+        back => {
+            root.settings-open = false;
+            history.focus-search();
+        }
+        set-start-with-windows(on) => { root.set-start-with-windows(on); }
+        set-hotkey(index) => { root.set-hotkey(index); }
+        set-keep(index) => { root.set-keep(index); }
+        exclude-app(name) => { root.exclude-app(name); }
+        include-app(index) => { root.include-app(index); }
+        clear(keep-pinned) => { root.clear(keep-pinned); }
+    }
+
+    if root.message != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 52px;
+        width: toast.preferred-width;
+        height: 44px;
+        border-radius: 10px;
+        background: Theme.background;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000040;
+
+        toast := HorizontalLayout {
+            padding: 6px;
+            padding-left: 16px;
+            padding-right: root.message-action != "" ? 6px : 16px;
+            spacing: 14px;
+            Text {
+                text: root.message;
+                color: Theme.text;
+                font-size: 13px;
+                vertical-alignment: center;
+                accessible-role: text;
+            }
+            if root.message-action != "": TextButton {
+                label: root.message-action;
+                clicked => { root.message-action-clicked(); }
+            }
+        }
+    }
+}
+
+export component Tray inherits SystemTrayIcon {
+    in property <bool> paused;
+
+    callback open;
+    callback toggle-pause;
+    callback open-settings;
+    callback quit;
+
+    icon: root.paused ? @image-url("../assets/icon-paused.svg") : @image-url("../assets/icon.svg");
+    tooltip: root.paused ? "ClipVault (paused)" : "ClipVault";
+    clicked => { root.open(); }
+
+    Menu {
+        MenuItem {
+            title: "Open ClipVault";
+            activated => { root.open(); }
+        }
+        MenuItem {
+            title: root.paused ? "Resume saving copies" : "Pause saving copies";
+            activated => { root.toggle-pause(); }
+        }
+        MenuItem {
+            title: "Settings";
+            activated => { root.open-settings(); }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: "Quit ClipVault";
+            activated => { root.quit(); }
+        }
+    }
+}

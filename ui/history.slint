@@ -1,0 +1,468 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import { Chip, Hint, Icon, IconButton } from "widgets.slint";
+
+export struct ClipRow {
+    id: int,
+    kind: string,
+    title: string,
+    detail: string,
+    pinned: bool,
+    thumbnail: image,
+}
+
+export struct Preview {
+    kind: string,
+    text: string,
+    picture: image,
+    source: string,
+    copied: string,
+    size: string,
+}
+
+component Row inherits Rectangle {
+    in property <ClipRow> item;
+    in property <bool> selected;
+    callback pressed;
+    callback activated;
+    callback pin;
+
+    height: 58px;
+    accessible-role: list-item;
+    accessible-label: root.item.title + ", " + root.item.detail;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.activated(); }
+
+    Rectangle {
+        x: 8px;
+        y: 1px;
+        width: parent.width - 16px;
+        height: parent.height - 2px;
+        border-radius: 10px;
+        background: root.selected ? Theme.selected : touch.has-hover ? Theme.hover : transparent;
+
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    root.pressed();
+                }
+            }
+            clicked => { root.activated(); }
+        }
+
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 6px;
+            spacing: 12px;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 8px;
+                    clip: true;
+                    background: Theme.panel;
+                    if root.item.thumbnail.width > 0: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: root.item.thumbnail;
+                        image-fit: cover;
+                    }
+                    if root.item.thumbnail.width == 0: Icon {
+                        text: Icons.for-kind(root.item.kind);
+                        color: root.selected ? Theme.accent : Theme.muted;
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: root.item.title;
+                    color: Theme.text;
+                    font-size: 14px;
+                    font-family: root.item.kind == "code" ? Theme.code-font : "";
+                    overflow: elide;
+                }
+                Text {
+                    text: root.item.detail;
+                    color: Theme.muted;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                width: 32px;
+                if root.item.pinned || root.selected || touch.has-hover: IconButton {
+                    icon: root.item.pinned ? Icons.pinned : Icons.pin;
+                    label: root.item.pinned ? "Unpin" : "Pin";
+                    active: root.item.pinned;
+                    clicked => { root.pin(); }
+                }
+            }
+        }
+    }
+}
+
+component PreviewPane inherits Rectangle {
+    in property <Preview> preview;
+
+    background: Theme.panel;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+
+            if root.preview.kind == "image": Image {
+                width: 100%;
+                height: 100%;
+                source: root.preview.picture;
+                image-fit: contain;
+            }
+            if root.preview.kind != "image": Flickable {
+                width: 100%;
+                height: 100%;
+                content-width: self.width;
+                content-height: max(self.height, content.preferred-height);
+                content := Text {
+                    x: 0;
+                    y: 0;
+                    width: 100%;
+                    text: root.preview.text;
+                    color: Theme.text;
+                    font-size: root.preview.kind == "code" ? 13px : 14px;
+                    font-family: root.preview.kind == "code" ? Theme.code-font : "";
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        VerticalLayout {
+            spacing: 4px;
+            for line in [
+                { label: "From", value: root.preview.source },
+                { label: "Copied", value: root.preview.copied },
+                { label: "Size", value: root.preview.size },
+            ]: HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    width: 52px;
+                    text: line.label;
+                    color: Theme.muted;
+                    font-size: 12px;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: line.value;
+                    color: Theme.text;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
+export component HistoryPage inherits Rectangle {
+    in property <[ClipRow]> rows;
+    in property <Preview> preview;
+    in property <bool> paused;
+    in property <bool> history-empty;
+    in property <string> hotkey;
+
+    in-out property <string> filter: "all";
+    out property <int> selected: 0;
+
+    callback search(query: string, filter: string);
+    callback select(index: int);
+    callback paste(index: int, plain: bool);
+    callback copy(index: int);
+    callback toggle-pin(index: int);
+    callback delete(index: int);
+    callback toggle-pause;
+    callback open-settings;
+    callback dismiss;
+
+    property <[{ id: string, label: string }]> filters: [
+        { id: "all", label: "All" },
+        { id: "text", label: "Text" },
+        { id: "link", label: "Links" },
+        { id: "code", label: "Code" },
+        { id: "image", label: "Images" },
+        { id: "files", label: "Files" },
+        { id: "pinned", label: "Pinned" },
+    ];
+    property <int> filter-index: 0;
+
+    public function focus-search() {
+        input.focus();
+        input.select-all();
+    }
+
+    /// Starts again with an empty search and no filter.
+    public function reset() {
+        input.text = "";
+        root.set-filter(0);
+        input.focus();
+    }
+
+    public function go-to(index: int) {
+        root.selected = max(0, min(index, root.rows.length - 1));
+        if root.rows.length > 0 {
+            list.ensure-row-visible(root.selected, ScrollBehavior.instant);
+        }
+        root.select(root.selected);
+    }
+
+    function set-filter(index: int) {
+        root.filter-index = mod(index + root.filters.length, root.filters.length);
+        root.filter = root.filters[root.filter-index].id;
+        root.search(input.text, root.filter);
+        root.go-to(0);
+    }
+
+    background: Theme.background;
+
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape {
+                if input.text != "" {
+                    input.text = "";
+                    root.search("", root.filter);
+                    root.go-to(0);
+                } else {
+                    root.dismiss();
+                }
+                return accept;
+            }
+            if event.text == Key.DownArrow {
+                root.go-to(root.selected + 1);
+                return accept;
+            }
+            if event.text == Key.UpArrow {
+                root.go-to(root.selected - 1);
+                return accept;
+            }
+            if event.text == Key.PageDown {
+                root.go-to(root.selected + 6);
+                return accept;
+            }
+            if event.text == Key.PageUp {
+                root.go-to(root.selected - 6);
+                return accept;
+            }
+            if event.text == Key.Tab {
+                root.set-filter(root.filter-index + 1);
+                return accept;
+            }
+            if event.text == Key.Backtab {
+                root.set-filter(root.filter-index - 1);
+                return accept;
+            }
+            if root.rows.length > 0 {
+                if event.text == Key.Return {
+                    root.paste(root.selected, event.modifiers.shift);
+                    return accept;
+                }
+                if event.modifiers.control && !event.modifiers.alt {
+                    // With text selected in the search box, Ctrl+C copies that.
+                    if event.text == "c" && input.cursor-position-byte-offset == input.anchor-position-byte-offset {
+                        root.copy(root.selected);
+                        return accept;
+                    }
+                    if event.text == "p" {
+                        root.toggle-pin(root.selected);
+                        return accept;
+                    }
+                    if event.text == Key.Delete {
+                        root.delete(root.selected);
+                        return accept;
+                    }
+                    if event.text >= "1" && event.text <= "9" {
+                        if event.text.to-float() <= root.rows.length {
+                            root.paste(event.text.to-float() - 1, false);
+                        }
+                        return accept;
+                    }
+                }
+            }
+            if event.modifiers.control && event.text == "," {
+                root.open-settings();
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            HorizontalLayout {
+                height: 60px;
+                padding-left: 20px;
+                padding-right: 12px;
+                spacing: 12px;
+
+                Icon {
+                    text: Icons.search;
+                    size: 18px;
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    Text {
+                        x: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: input.text == "" && input.preedit-text == "";
+                        text: "Search your clipboard";
+                        color: Theme.muted;
+                        font-size: 18px;
+                        vertical-alignment: center;
+                    }
+                    input := TextInput {
+                        width: 100%;
+                        height: 100%;
+                        color: Theme.text;
+                        font-size: 18px;
+                        vertical-alignment: center;
+                        single-line: true;
+                        selection-background-color: Theme.accent;
+                        selection-foreground-color: Theme.on-accent;
+                        accessible-role: text-input;
+                        accessible-label: "Search your clipboard";
+                        edited => {
+                            root.search(self.text, root.filter);
+                            root.go-to(0);
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 4px;
+                        IconButton {
+                            icon: root.paused ? Icons.play : Icons.pause;
+                            label: root.paused ? "Resume saving copies" : "Pause saving copies";
+                            active: root.paused;
+                            clicked => { root.toggle-pause(); }
+                        }
+                        IconButton {
+                            icon: Icons.settings;
+                            label: "Settings";
+                            clicked => { root.open-settings(); }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                height: 40px;
+                padding-left: 14px;
+                padding-bottom: 12px;
+                spacing: 4px;
+                alignment: start;
+                for item[index] in root.filters: Chip {
+                    label: item.label;
+                    active: root.filter-index == index;
+                    clicked => { root.set-filter(index); }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+
+            if root.paused: Rectangle {
+                height: 32px;
+                background: Theme.selected;
+                Text {
+                    text: "Paused. New copies are not being saved.";
+                    color: Theme.accent;
+                    font-size: 13px;
+                    font-weight: 500;
+                }
+            }
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+                Rectangle {
+                    width: 380px;
+                    list := ListView {
+                        width: 100%;
+                        height: 100%;
+                        for item[index] in root.rows: Row {
+                            item: item;
+                            selected: index == root.selected;
+                            pressed => { root.go-to(index); }
+                            activated => { root.paste(index, false); }
+                            pin => { root.toggle-pin(index); }
+                        }
+                    }
+                    if root.rows.length == 0: VerticalLayout {
+                        alignment: center;
+                        padding: 32px;
+                        spacing: 6px;
+                        Text {
+                            text: root.history-empty ? "Nothing here yet" : "No matches";
+                            color: Theme.text;
+                            font-size: 16px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: root.history-empty ? "Copy something, then press " + root.hotkey + " to find it here." : "Try fewer words, or choose All.";
+                            color: Theme.muted;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 1px;
+                    background: Theme.line;
+                }
+                if root.rows.length > 0: PreviewPane {
+                    horizontal-stretch: 1;
+                    preview: root.preview;
+                }
+                if root.rows.length == 0: Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.panel;
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                height: 40px;
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 18px;
+                alignment: start;
+                Hint { key: "Enter"; label: "Paste"; }
+                Hint { key: "Shift Enter"; label: "Paste as plain text"; }
+                Hint { key: "Ctrl C"; label: "Copy"; }
+                Hint { key: "Ctrl P"; label: "Pin"; }
+                Hint { key: "Ctrl Del"; label: "Delete"; }
+                Hint { key: "Tab"; label: "Next filter"; }
+            }
+        }
+    }
+}

@@ -1,0 +1,268 @@
+import { AboutSlint, ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import { IconButton, TextButton, Toggle } from "widgets.slint";
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+
+    spacing: 10px;
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: 15px;
+        font-weight: 600;
+        accessible-role: text;
+    }
+    @children
+}
+
+component Setting inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> note;
+
+    spacing: 20px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: 14px;
+        }
+        if root.note != "": Text {
+            text: root.note;
+            color: Theme.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        @children
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <bool> start-with-windows;
+    in property <[string]> hotkeys;
+    in property <int> hotkey-index;
+    in property <string> hotkey-problem;
+    in property <[string]> keep-options;
+    in property <int> keep-index;
+    in property <[string]> excluded-apps;
+    in property <string> last-app;
+    in property <string> storage;
+    in property <string> version;
+
+    callback back;
+    callback set-start-with-windows(bool);
+    callback set-hotkey(index: int);
+    callback set-keep(index: int);
+    callback exclude-app(name: string);
+    callback include-app(index: int);
+    callback clear(keep-pinned: bool);
+
+    // 0: nothing asked, 1: clear unpinned, 2: clear everything
+    property <int> confirming: 0;
+
+    function add-app() {
+        if app-name.text != "" {
+            root.exclude-app(app-name.text);
+            app-name.text = "";
+        }
+    }
+
+    public function take-focus() {
+        root.confirming = 0;
+        keys.focus();
+    }
+
+    background: Theme.background;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.back();
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            HorizontalLayout {
+                height: 60px;
+                padding-left: 14px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: Icons.back;
+                        label: "Back to history";
+                        clicked => { root.back(); }
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: "Settings";
+                    color: Theme.text;
+                    font-size: 18px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 24px;
+                    padding-left: 54px;
+                    padding-right: 54px;
+                    spacing: 28px;
+                    alignment: start;
+
+                    Section {
+                        title: "General";
+                        Setting {
+                            title: "Start with Windows";
+                            note: "ClipVault can only save copies while it is running.";
+                            Toggle {
+                                label: "Start with Windows";
+                                checked: root.start-with-windows;
+                                toggled(on) => { root.set-start-with-windows(on); }
+                            }
+                        }
+                        Setting {
+                            title: "Shortcut to open ClipVault";
+                            note: root.hotkey-problem;
+                            ComboBox {
+                                width: 190px;
+                                model: root.hotkeys;
+                                current-index: root.hotkey-index;
+                                selected => { root.set-hotkey(self.current-index); }
+                            }
+                        }
+                    }
+
+                    Section {
+                        title: "History";
+                        Setting {
+                            title: "Keep items for";
+                            note: "Pinned items are always kept. Currently using " + root.storage + ".";
+                            ComboBox {
+                                width: 190px;
+                                model: root.keep-options;
+                                current-index: root.keep-index;
+                                selected => { root.set-keep(self.current-index); }
+                            }
+                        }
+                        if root.confirming == 0: HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            TextButton {
+                                label: "Clear history";
+                                clicked => { root.confirming = 1; }
+                            }
+                            TextButton {
+                                label: "Delete everything";
+                                danger: true;
+                                clicked => { root.confirming = 2; }
+                            }
+                        }
+                        if root.confirming != 0: HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Text {
+                                text: root.confirming == 1 ? "Clear all items that aren't pinned? This can't be undone." : "Delete all items, including pinned ones? This can't be undone.";
+                                color: Theme.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                            TextButton {
+                                label: root.confirming == 1 ? "Clear" : "Delete";
+                                danger: true;
+                                clicked => {
+                                    root.clear(root.confirming == 1);
+                                    root.confirming = 0;
+                                }
+                            }
+                            TextButton {
+                                label: "Cancel";
+                                clicked => { root.confirming = 0; }
+                            }
+                        }
+                    }
+
+                    Section {
+                        title: "Privacy";
+                        Text {
+                            text: "Everything stays on this PC, encrypted. Copies that password managers mark as private are never saved.";
+                            color: Theme.muted;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Never save copies from these apps";
+                            color: Theme.text;
+                            font-size: 14px;
+                        }
+                        for app[index] in root.excluded-apps: HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Text {
+                                width: 240px;
+                                text: app;
+                                color: Theme.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            IconButton {
+                                icon: Icons.close;
+                                label: "Stop excluding " + app;
+                                clicked => { root.include-app(index); }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            app-name := LineEdit {
+                                width: 240px;
+                                placeholder-text: "App name, such as KeePass";
+                                accepted => { root.add-app(); }
+                            }
+                            TextButton {
+                                label: "Add";
+                                clicked => { root.add-app(); }
+                            }
+                            if root.last-app != "": TextButton {
+                                label: "Add " + root.last-app;
+                                clicked => { root.exclude-app(root.last-app); }
+                            }
+                        }
+                    }
+
+                    Section {
+                        title: "About";
+                        Text {
+                            text: "ClipVault " + root.version;
+                            color: Theme.muted;
+                            font-size: 13px;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            AboutSlint {
+                                width: 160px;
+                                height: 90px;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

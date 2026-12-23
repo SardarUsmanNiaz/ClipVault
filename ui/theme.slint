@@ -1,0 +1,37 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    out property <color> background: dark ? #14181f : #fbfcfd;
+    out property <color> panel: dark ? #1a1f28 : #f3f5f8;
+    out property <color> line: dark ? #272e3a : #e3e7ed;
+    out property <color> hover: dark ? #1f2530 : #eef1f5;
+    out property <color> selected: dark ? #1d3540 : #dff3f6;
+    out property <color> text: dark ? #eef1f5 : #17202c;
+    out property <color> muted: dark ? #98a3b3 : #5b6675;
+    out property <color> accent: dark ? #35c4d7 : #0b7f90;
+    out property <color> on-accent: dark ? #06262b : #ffffff;
+    out property <color> danger: dark ? #ff8a80 : #b3261e;
+
+    // Set from Rust: Windows 11 and Windows 10 ship different icon fonts.
+    in property <string> icon-font: "Segoe Fluent Icons";
+    out property <string> code-font: "Cascadia Mono";
+}
+
+export global Icons {
+    out property <string> search: "\u{e721}";
+    out property <string> pin: "\u{e718}";
+    out property <string> pinned: "\u{e840}";
+    out property <string> delete: "\u{e74d}";
+    out property <string> settings: "\u{e713}";
+    out property <string> back: "\u{e72b}";
+    out property <string> close: "\u{e711}";
+    out property <string> pause: "\u{e769}";
+    out property <string> play: "\u{e768}";
+    out property <string> add: "\u{e710}";
+
+    public pure function for-kind(kind: string) -> string {
+        kind == "link" ? "\u{e71b}" : kind == "code" ? "\u{e943}" : kind == "image" ? "\u{e91b}" : kind == "files" ? "\u{e8b7}" : "\u{e8a5}"
+    }
+}
