@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="assets/icon.svg" width="96" alt="">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/icon-dark.svg">
+  <img src="assets/icon.svg" width="96" alt="">
+</picture>
 
 # ClipVault
 
@@ -12,7 +15,7 @@ Fast, private and entirely on your PC.
 ![Windows 11](https://img.shields.io/badge/Windows-11-0b7f90?style=flat-square)
 ![Made with Rust](https://img.shields.io/badge/made_with-Rust-0b7f90?style=flat-square)
 ![No cloud](https://img.shields.io/badge/cloud-none-0b7f90?style=flat-square)
-![Early version](https://img.shields.io/badge/status-early_version-101c2c?style=flat-square)
+![Early version](https://img.shields.io/badge/status-early_version-c2660c?style=flat-square)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark-code.png">
@@ -25,14 +28,18 @@ Fast, private and entirely on your PC.
 
 ## Why you'll like it
 
-| | |
-|---|---|
-| ⚡ **Instant** | The window opens in a blink, and results appear as you type. |
-| 🔒 **Private** | Your history is encrypted and never leaves your PC. No account, no cloud. |
-| 🔑 **Careful with passwords** | Copies that password managers mark as private are never saved. You can exclude any app, or pause saving. |
-| 🖼️ **More than text** | Keeps text, links, code, images and files, with a preview of each. |
-| ✨ **Pastes your way** | With the original formatting, or as plain text. |
-| 📌 **Forgiving** | Pin what matters, and undo a delete you didn't mean. |
+<table>
+  <tr>
+    <td width="33%" valign="top">⚡ <b>Instant</b><br>The window opens in a blink, and results appear as you type.</td>
+    <td width="33%" valign="top">🔒 <b>Private</b><br>Your history is encrypted and never leaves your PC. No account, no cloud.</td>
+    <td width="33%" valign="top">🔑 <b>Careful with passwords</b><br>Copies that password managers mark as private are never saved. You can exclude any app, or pause saving.</td>
+  </tr>
+  <tr>
+    <td valign="top">🖼️ <b>More than text</b><br>Keeps text, links, code, images and files, with a preview of each.</td>
+    <td valign="top">✨ <b>Pastes your way</b><br>With the original formatting, or as plain text.</td>
+    <td valign="top">📌 <b>Forgiving</b><br>Pin what matters, and undo a delete you didn't mean.</td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -49,7 +56,7 @@ Fast, private and entirely on your PC.
 
 ClipVault sleeps until you copy something. Measured on one Windows 11 PC:
 
-| | |
+| What | Result |
 |---|---|
 | Opening the window | **30–40 ms** |
 | Searching 50,000 items | **under 2 ms** |
