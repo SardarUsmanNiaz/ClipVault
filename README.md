@@ -107,13 +107,8 @@ ClipVault finds every word you type, in any order. To narrow it down, add:
 
 ## Your privacy
 
-```mermaid
-flowchart LR
-    A[You copy something] --> B{Marked private,<br>excluded or paused?}
-    B -- Yes --> C[Not saved]
-    B -- No --> D[Encrypted] --> E[(History on your PC)]
-```
-
+- **What is never saved:** copies marked as private, copies from apps you
+  exclude, and anything you copy while ClipVault is paused.
 - **What protects it:** the history is encrypted with a key that Windows ties to
   your account on this PC.
 - **What it can't protect against:** other programs running under your Windows
