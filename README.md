@@ -1,5 +1,7 @@
 <div align="center">
 
+<h1>Pastejay Clipboard Manager</h1>
+
 <p><img src="assets/readme/banner.png" width="100%" alt="Pastejay. Find anything you copied. Paste it again."></p>
 
 <p>
@@ -19,9 +21,9 @@ Free and open source · Windows 11 · 8 MB · No account
 
 You copy something. You copy something else. The first one is gone.
 
-**Not with Pastejay.** It remembers what you copy, so you can bring back
-yesterday's link, last week's screenshot or that one line from an email. Press a
-shortcut, type any word you remember, and paste.
+**Not with Pastejay.** It's a clipboard manager for Windows that remembers what
+you copy, so you can bring back yesterday's link, last week's screenshot or that
+one line from an email. Press a shortcut, type any word you remember, and paste.
 
 <img src="assets/readme/demo.gif" width="100%" alt="Opening Pastejay, typing the word travel to find an email, and pressing Enter to paste it">
 
