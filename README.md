@@ -1,15 +1,15 @@
 <div align="center">
 
-<img src="assets/readme/banner.png" width="100%" alt="Pastejay. Find anything you copied. Paste it again.">
+<p><img src="assets/readme/banner.png" width="100%" alt="Pastejay. Find anything you copied. Paste it again."></p>
 
-<br>
-
+<p>
 <a href="../../releases/latest/download/Pastejay-Setup.exe">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-dark.png">
   <img src="assets/readme/download.png" width="270" alt="Download Pastejay for Windows">
 </picture>
 </a>
+</p>
 
 Free and open source · Windows 11 · 8 MB · No account
 
