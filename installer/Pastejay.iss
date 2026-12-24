@@ -22,7 +22,7 @@
 
 #define Program "..\target\installer\release\pastejay.exe"
 #define Version GetStringFileInfo(Program, "ProductVersion")
-#define Website "https://github.com/SardarUsmanNiaz/ClipVault"
+#define Website "https://github.com/SardarUsmanNiaz/PasteJay"
 
 [Setup]
 AppId={{#Id}

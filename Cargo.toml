@@ -3,7 +3,7 @@ name = "pastejay"
 version = "0.3.0"
 edition = "2024"
 description = "A fast, private clipboard history for Windows"
-repository = "https://github.com/SardarUsmanNiaz/ClipVault"
+repository = "https://github.com/SardarUsmanNiaz/PasteJay"
 license = "MIT"
 
 [dependencies]
