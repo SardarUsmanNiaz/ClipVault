@@ -2,7 +2,7 @@
 
 <img src="assets/readme/banner.png" width="100%" alt="Pastejay. Find anything you copied. Paste it again.">
 
-<br><br>
+<br>
 
 <a href="../../releases/latest/download/Pastejay-Setup.exe">
 <picture>
@@ -72,10 +72,10 @@ copied. Pastejay is for everything before that, and you can use both.
 
 <table>
   <tr align="center">
-    <td width="25%"><h3>40 ms</h3>to open</td>
-    <td width="25%"><h3>2 ms</h3>to search 50,000 items</td>
-    <td width="25%"><h3>10 MB</h3>of memory while waiting</td>
-    <td width="25%"><h3>0%</h3>processor use while idle</td>
+    <td width="220"><h3>40 ms</h3>to open</td>
+    <td width="220"><h3>2 ms</h3>to search 50,000 items</td>
+    <td width="220"><h3>10 MB</h3>of memory while waiting</td>
+    <td width="220"><h3>0%</h3>processor use while idle</td>
   </tr>
 </table>
 
