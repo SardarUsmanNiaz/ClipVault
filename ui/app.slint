@@ -18,7 +18,9 @@ export component AppWindow inherits Window {
     in property <bool> start-with-windows;
     in property <[string]> hotkeys;
     in property <int> hotkey-index;
-    in property <string> hotkey-problem;
+    in property <string> hotkey-note;
+    /// The shortcut that works right now, or nothing.
+    in property <string> hotkey;
     in property <[string]> keep-options;
     in property <int> keep-index;
     in property <[string]> excluded-apps;
@@ -78,7 +80,7 @@ export component AppWindow inherits Window {
         preview: root.preview;
         paused: root.paused;
         history-empty: root.history-empty;
-        hotkey: root.hotkeys[root.hotkey-index];
+        hotkey: root.hotkey;
         search(query, filter) => { root.search(query, filter); }
         select(index) => { root.select(index); }
         paste(index, plain) => { root.paste(index, plain); }
@@ -97,7 +99,7 @@ export component AppWindow inherits Window {
         start-with-windows: root.start-with-windows;
         hotkeys: root.hotkeys;
         hotkey-index: root.hotkey-index;
-        hotkey-problem: root.hotkey-problem;
+        hotkey-note: root.hotkey-note;
         keep-options: root.keep-options;
         keep-index: root.keep-index;
         excluded-apps: root.excluded-apps;

@@ -4,6 +4,7 @@
 mod app;
 
 use pastejay::watcher::running_copy;
+use pastejay::win_v::WinV;
 
 fn main() {
     // The installer uses this before it updates or removes Pastejay, and reads
@@ -20,6 +21,11 @@ fn main() {
         } else {
             1
         });
+    }
+    // The uninstaller uses this, so Win+V doesn't stay without an owner.
+    if std::env::args().any(|argument| argument == "--give-back-win-v") {
+        let given_back = WinV::new(&app::copy_name()).give_back();
+        std::process::exit(given_back.is_err().into());
     }
     if running_copy(&app::copy_name()).is_some_and(|copy| copy.open()) {
         return;

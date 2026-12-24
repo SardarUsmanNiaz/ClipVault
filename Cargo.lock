@@ -3344,7 +3344,7 @@ dependencies = [
 
 [[package]]
 name = "pastejay"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "blake3",
  "chacha20poly1305",

@@ -433,7 +433,7 @@ export component HistoryPage inherits Rectangle {
                             horizontal-alignment: center;
                         }
                         Text {
-                            text: root.history-empty ? "Copy something, then press " + root.hotkey + " to find it here." : "Try fewer words, or choose All.";
+                            text: !root.history-empty ? "Try fewer words, or choose All." : root.hotkey == "" ? "Copy something to find it here." : "Copy something, then press " + root.hotkey + " to find it here.";
                             color: Theme.muted;
                             font-size: 13px;
                             horizontal-alignment: center;

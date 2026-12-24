@@ -76,6 +76,10 @@ Type: files; Name: "{autopf}\{#OldName}\unins000.exe"
 Type: files; Name: "{autopf}\{#OldName}\unins000.dat"
 Type: dirifempty; Name: "{autopf}\{#OldName}"
 
+[Registry]
+; Pastejay notes here that it took Win+V from Windows.
+Root: HKCU; Subkey: "Software\Pastejay"; ValueType: none; Flags: dontcreatekey uninsdeletekeyifempty
+
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\pastejay.exe"; Comment: "Find and paste what you copied"
 
@@ -125,6 +129,13 @@ begin
   end;
 end;
 
+{ After an update, someone may already use Win+V. }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and RegValueExists(HKCU, 'Software\Pastejay', 'Pastejay clipboard') then
+    WizardForm.FinishedLabel.Caption := 'Copy a few things, then press Win+V to find them again.';
+end;
+
 procedure CloseBeforeUninstall;
 var
   Code: Integer;
@@ -158,10 +169,13 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
 begin
   if CurUninstallStep = usUninstall then
   begin
     CloseBeforeUninstall;
+    Exec(ExpandConstant('{app}\pastejay.exe'), '--give-back-win-v', '', SW_HIDE, ewWaitUntilTerminated, Code);
     RemoveFromStartup;
   end
   else if CurUninstallStep = usPostUninstall then

@@ -19,9 +19,10 @@ const fn hotkey(label: &'static str, one: HOT_KEY_MODIFIERS, two: u32, key: u32)
     }
 }
 
-/// The first one is the default. It sits next to Win+V, which keeps working.
-pub const HOTKEYS: [Hotkey; 5] = [
+/// The first one is the default. It works right away, unlike Win+V.
+pub const HOTKEYS: [Hotkey; 6] = [
     hotkey("Win+Alt+V", MOD_WIN, MOD_ALT.0, b'V' as u32),
+    hotkey("Win+V", MOD_WIN, 0, b'V' as u32),
     hotkey("Ctrl+Alt+V", MOD_CONTROL, MOD_ALT.0, b'V' as u32),
     hotkey("Ctrl+Alt+C", MOD_CONTROL, MOD_ALT.0, b'C' as u32),
     hotkey(
@@ -32,6 +33,9 @@ pub const HOTKEYS: [Hotkey; 5] = [
     ),
     hotkey("Ctrl+`", MOD_CONTROL, 0, VK_OEM_3.0 as u32),
 ];
+
+/// The position of Win+V, which has to be taken from Windows first.
+pub const WIN_V: usize = 1;
 
 /// The position of a saved shortcut, or of the default if it isn't known.
 pub fn position(label: &str) -> usize {
@@ -51,5 +55,11 @@ mod tests {
             assert_eq!(position(hotkey.label), index);
         }
         assert_eq!(position("Ctrl+Q"), 0);
+    }
+
+    #[test]
+    fn win_v_is_a_choice_but_not_the_default() {
+        assert_eq!(HOTKEYS[WIN_V].label, "Win+V");
+        assert_eq!(HOTKEYS[0].label, "Win+Alt+V");
     }
 }

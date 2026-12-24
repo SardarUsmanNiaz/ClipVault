@@ -90,10 +90,12 @@ fn main() {
             store.set_pinned(id, true).expect("the item is pinned");
         }
     }
-    // Skips the welcome message.
-    store
-        .set_setting("welcomed", "yes")
-        .expect("the setting is saved");
+    // Skips the questions for new users.
+    for question in ["welcomed", "offered-win-v"] {
+        store
+            .set_setting(question, "yes")
+            .expect("the setting is saved");
+    }
     let filler = "The quick brown fox jumps over the lazy dog. ".repeat(10);
     for number in 0..extra {
         let content = text(&format!("Note {number}: {filler}"));

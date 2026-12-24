@@ -8,12 +8,13 @@ use std::time::Duration;
 
 use pastejay::classify::Kind;
 use pastejay::clipboard::Content;
-use pastejay::hotkey::{self, HOTKEYS};
+use pastejay::hotkey::{self, HOTKEYS, WIN_V};
 use pastejay::picture::{self, Pixels};
+use pastejay::registry::{self, RUN_KEY};
 use pastejay::session::{Session, SharedStore};
-use pastejay::startup::{self, RUN_KEY};
 use pastejay::store::{self, Clip};
 use pastejay::watcher::{Event, Watcher, now, running_copy};
+use pastejay::win_v::WinV;
 use pastejay::{apps, describe, paste, setup};
 use slint::winit_030::winit::dpi::PhysicalPosition;
 use slint::winit_030::winit::event::WindowEvent;
@@ -136,8 +137,8 @@ pub fn run() -> Result<()> {
             place.display()
         ));
     } else if first_time {
-        app.save_setting("welcomed", "yes");
         app.open();
+        app.save_setting("welcomed", "yes");
         app.offer_startup();
     } else if !hidden {
         app.open();
@@ -197,6 +198,7 @@ enum MessageAction {
     None,
     UndoDelete,
     StartWithWindows,
+    UseWinV,
 }
 
 struct App {
@@ -207,6 +209,7 @@ struct App {
     session: Rc<RefCell<Session>>,
     rows: Rc<Rows>,
     watcher: Watcher,
+    win_v: WinV,
     excluded: Rc<VecModel<SharedString>>,
     visible: Cell<bool>,
     /// The window the user was working in before opening Pastejay.
@@ -232,6 +235,7 @@ impl App {
             }),
             session,
             watcher,
+            win_v: WinV::new(&copy_name()),
             excluded: Rc::default(),
             visible: Cell::new(false),
             previous: Cell::default(),
@@ -321,20 +325,14 @@ impl App {
         window.set_keep_options(strings(KEEP.iter().map(|(label, _)| *label)));
         window.set_keep_index(self.keep_index() as i32);
         window.set_excluded_apps(ModelRc::from(self.excluded.clone()));
-        window.set_start_with_windows(startup::command(RUN_KEY, NAME).is_some());
+        window.set_start_with_windows(registry::read(RUN_KEY, NAME).is_some());
 
         let excluded = self.setting("excluded-apps").unwrap_or_default();
         self.excluded
             .set_vec(excluded.lines().map(SharedString::from).collect::<Vec<_>>());
         self.send_excluded();
 
-        let hotkey = self
-            .setting("hotkey")
-            .map_or(0, |label| hotkey::position(&label));
-        window.set_hotkey_index(hotkey as i32);
-        if self.watcher.set_hotkey(HOTKEYS[hotkey]).is_err() {
-            window.set_hotkey_problem(taken(hotkey));
-        }
+        self.start_hotkey();
 
         let weak = Rc::downgrade(self);
         self.cleanup_timer
@@ -370,6 +368,7 @@ impl App {
             }
             self.refresh();
             self.load_rest();
+            self.offer_win_v();
         }
         if let Err(error) = self.window.show() {
             show_error(&format!("Pastejay could not open its window.\n\n{error}"));
@@ -611,14 +610,33 @@ impl App {
     }
 
     fn offer_startup(&self) {
-        if startup::command(RUN_KEY, NAME).is_none() {
-            self.set_message(
+        if registry::read(RUN_KEY, NAME).is_none() {
+            self.ask(
                 "Pastejay is ready. Start it when you sign in to Windows?",
                 MessageAction::StartWithWindows,
             );
-            // This one waits for an answer.
-            self.message_timer.stop();
+        } else {
+            self.offer_win_v();
         }
+    }
+
+    /// Asks once, and never when a shortcut was already chosen. On the first
+    /// start, the question about starting with Windows comes before this one.
+    fn offer_win_v(&self) {
+        let known = |name| self.setting(name).is_some();
+        if known("welcomed") && !known("offered-win-v") && !known("hotkey") {
+            self.save_setting("offered-win-v", "yes");
+            self.ask(
+                "Open Pastejay with Win+V, instead of the Windows clipboard?",
+                MessageAction::UseWinV,
+            );
+        }
+    }
+
+    /// A message that waits for an answer, until the window closes.
+    fn ask(&self, question: &str, action: MessageAction) {
+        self.set_message(question, action);
+        self.message_timer.stop();
     }
 
     fn set_message(&self, text: &str, action: MessageAction) {
@@ -626,6 +644,7 @@ impl App {
             MessageAction::None => "",
             MessageAction::UndoDelete => "Undo",
             MessageAction::StartWithWindows => "Yes, start it",
+            MessageAction::UseWinV => "Yes, use Win+V",
         };
         self.message_action.set(action);
         self.window.set_message(text.into());
@@ -649,7 +668,23 @@ impl App {
                 self.refresh();
                 self.window.invoke_reselect();
             }
-            MessageAction::StartWithWindows => self.set_startup(true),
+            MessageAction::StartWithWindows => {
+                self.set_startup(true);
+                if self.window.get_start_with_windows() {
+                    self.offer_win_v();
+                }
+            }
+            MessageAction::UseWinV => {
+                self.set_hotkey(WIN_V);
+                let note = self.window.get_hotkey_note();
+                if note.is_empty() {
+                    self.message("Done. Win+V now opens Pastejay.");
+                } else {
+                    self.message(&note);
+                    // Too important to disappear while it is being read.
+                    self.message_timer.stop();
+                }
+            }
         }
     }
 
@@ -678,21 +713,83 @@ impl App {
             .map(|exe| format!("\"{}\" --hidden", exe.display()))
             .ok()
             .filter(|_| on);
-        if startup::set_command(RUN_KEY, NAME, command.as_deref()).is_err() {
+        if registry::write(RUN_KEY, NAME, command.as_deref()).is_err() {
             self.message("Windows didn't allow that change.");
         }
         self.window
-            .set_start_with_windows(startup::command(RUN_KEY, NAME).is_some());
+            .set_start_with_windows(registry::read(RUN_KEY, NAME).is_some());
+    }
+
+    /// Uses the saved shortcut.
+    fn start_hotkey(&self) {
+        let index = self
+            .setting("hotkey")
+            .map_or(0, |label| hotkey::position(&label));
+        self.window.set_hotkey_index(index as i32);
+        let works = self.register(index);
+        if index == WIN_V {
+            // Again, because another program may have changed Windows' list.
+            let _ = self.win_v.take();
+            if !works {
+                // Something has to open Pastejay until Win+V is free.
+                self.register(0);
+                self.window.set_hotkey_note(
+                    format!(
+                        "Win+V isn't free yet. Sign out of Windows and back in. If that doesn't \
+                         help, another app is using it. {}",
+                        self.until_then()
+                    )
+                    .into(),
+                );
+            }
+        } else if !works {
+            self.window.set_hotkey_note(taken(index));
+        }
     }
 
     fn set_hotkey(&self, index: usize) {
-        if self.watcher.set_hotkey(HOTKEYS[index]).is_ok() {
-            self.window.set_hotkey_problem("".into());
+        let works = self.register(index);
+        let mut chosen = works;
+        let note = if index == WIN_V {
+            let taken = self.win_v.take().is_ok();
+            chosen |= taken;
+            match (works, taken) {
+                (true, true) => SharedString::default(),
+                (false, true) => format!(
+                    "Almost done. Sign out of Windows and back in to use Win+V. {}",
+                    self.until_then()
+                )
+                .into(),
+                (_, false) => "Windows didn't allow that change.".into(),
+            }
+        } else if !works {
+            taken(index)
+        } else if self.win_v.give_back().unwrap_or(false) {
+            "Win+V goes back to Windows the next time you sign in.".into()
+        } else {
+            SharedString::default()
+        };
+        self.window.set_hotkey_note(note);
+        if chosen {
             self.window.set_hotkey_index(index as i32);
             self.save_setting("hotkey", HOTKEYS[index].label);
-        } else {
-            self.window.set_hotkey_problem(taken(index));
         }
+    }
+
+    fn until_then(&self) -> String {
+        match self.window.get_hotkey().as_str() {
+            "" => "Until then, open Pastejay from its icon near the clock.".into(),
+            working => format!("Until then, use {working}."),
+        }
+    }
+
+    /// Returns whether the shortcut works. If not, the previous one stays.
+    fn register(&self, index: usize) -> bool {
+        let works = self.watcher.set_hotkey(HOTKEYS[index]).is_ok();
+        if works {
+            self.window.set_hotkey(HOTKEYS[index].label.into());
+        }
+        works
     }
 
     fn keep_index(&self) -> usize {

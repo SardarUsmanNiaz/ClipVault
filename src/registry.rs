@@ -1,4 +1,4 @@
-//! Starts Pastejay when the user signs in to Windows.
+//! Text values in the registry, under the current user.
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows::Win32::System::Registry::{
@@ -6,11 +6,11 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::{HSTRING, Result};
 
-/// Where Windows looks for apps to start, under the current user.
+/// Where Windows looks for apps to start when the user signs in.
 pub const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
-/// The command registered under `name`, if any.
-pub fn command(key: &str, name: &str) -> Option<String> {
+/// The text saved under `name`, if any.
+pub fn read(key: &str, name: &str) -> Option<String> {
     let mut value = [0u16; 1024];
     let mut size = size_of_val(&value) as u32;
     // SAFETY: `size` is the size of `value` in bytes.
@@ -32,10 +32,10 @@ pub fn command(key: &str, name: &str) -> Option<String> {
     String::from_utf16(&value[..length]).ok()
 }
 
-/// Registers a command, or removes it when `command` is `None`.
-pub fn set_command(key: &str, name: &str, command: Option<&str>) -> Result<()> {
+/// Saves a text, or removes it when `text` is `None`.
+pub fn write(key: &str, name: &str, text: Option<&str>) -> Result<()> {
     let (key, name) = (HSTRING::from(key), HSTRING::from(name));
-    let Some(command) = command else {
+    let Some(text) = text else {
         // SAFETY: both strings outlive the call.
         let result = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, &name) };
         return if result == ERROR_FILE_NOT_FOUND {
@@ -44,7 +44,7 @@ pub fn set_command(key: &str, name: &str, command: Option<&str>) -> Result<()> {
             result.ok()
         };
     };
-    let value: Vec<u16> = command.encode_utf16().chain([0]).collect();
+    let value: Vec<u16> = text.encode_utf16().chain([0]).collect();
     // SAFETY: the size given is the size of `value` in bytes.
     unsafe {
         RegSetKeyValueW(
@@ -60,14 +60,14 @@ pub fn set_command(key: &str, name: &str, command: Option<&str>) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
-    /// A key of our own, so tests never touch the real startup list.
-    struct TestKey(String);
+    /// A key of our own, so tests never touch the real settings.
+    pub struct TestKey(pub String);
 
     impl TestKey {
-        fn new(name: &str) -> Self {
+        pub fn new(name: &str) -> Self {
             TestKey(format!(
                 r"Software\PastejayTest-{}-{name}",
                 std::process::id()
@@ -77,28 +77,27 @@ mod tests {
 
     impl Drop for TestKey {
         fn drop(&mut self) {
-            use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteTreeW};
-            let key = windows::core::HSTRING::from(&self.0);
-            let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &key) };
+            use windows::Win32::System::Registry::RegDeleteTreeW;
+            let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(&self.0)) };
         }
     }
 
     #[test]
-    fn a_registered_command_can_be_read_back_and_removed() {
+    fn a_saved_text_can_be_read_back_and_removed() {
         let key = TestKey::new("roundtrip");
         let run = "\"C:\\Program Files\\Pastejay\\pastejay.exe\" --hidden";
-        assert_eq!(command(&key.0, "Pastejay"), None);
+        assert_eq!(read(&key.0, "Pastejay"), None);
 
-        set_command(&key.0, "Pastejay", Some(run)).unwrap();
-        assert_eq!(command(&key.0, "Pastejay").as_deref(), Some(run));
+        write(&key.0, "Pastejay", Some(run)).unwrap();
+        assert_eq!(read(&key.0, "Pastejay").as_deref(), Some(run));
 
-        set_command(&key.0, "Pastejay", None).unwrap();
-        assert_eq!(command(&key.0, "Pastejay"), None);
+        write(&key.0, "Pastejay", None).unwrap();
+        assert_eq!(read(&key.0, "Pastejay"), None);
     }
 
     #[test]
-    fn removing_a_command_that_is_not_there_is_fine() {
+    fn removing_a_text_that_is_not_there_is_fine() {
         let key = TestKey::new("missing");
-        assert!(set_command(&key.0, "Pastejay", None).is_ok());
+        assert!(write(&key.0, "Pastejay", None).is_ok());
     }
 }

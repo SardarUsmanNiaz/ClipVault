@@ -47,7 +47,7 @@ export component SettingsPage inherits Rectangle {
     in property <bool> start-with-windows;
     in property <[string]> hotkeys;
     in property <int> hotkey-index;
-    in property <string> hotkey-problem;
+    in property <string> hotkey-note;
     in property <[string]> keep-options;
     in property <int> keep-index;
     in property <[string]> excluded-apps;
@@ -138,7 +138,7 @@ export component SettingsPage inherits Rectangle {
                         }
                         Setting {
                             title: "Shortcut to open Pastejay";
-                            note: root.hotkey-problem;
+                            note: root.hotkey-note;
                             ComboBox {
                                 width: 190px;
                                 model: root.hotkeys;

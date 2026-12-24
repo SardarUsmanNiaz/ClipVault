@@ -13,6 +13,11 @@ $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$name.lnk"
 $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${id}_is1"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $history = "$env:LOCALAPPDATA\$name"
+# Which shortcuts Windows leaves alone. Put back at the end of the test.
+$explorer = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+$windowsList = (Get-ItemProperty $explorer).DisabledHotkeys
+$ours = 'HKCU:\Software\Pastejay'
+$copy = "Pastejay clipboard $history"
 $setup = "$(Split-Path $PSScriptRoot)\target\installer\Pastejay-Test-Setup.exe"
 $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 $script:failed = 0
@@ -73,17 +78,26 @@ try {
     Test-That 'the new name starts with Windows instead' ((Get-Startup) -eq "`"$program`" --hidden")
 
     '-- remove while it is running'
+    # As if Win+V had been chosen in Pastejay.
+    New-Item $ours -Force | Out-Null
+    Set-ItemProperty $ours $copy 'test'
+    Set-ItemProperty $explorer DisabledHotkeys "$($windowsList -replace 'V')QV"
     Start-Process "$app\unins000.exe" $quiet -Wait
     Test-That 'it was closed' (Wait-For { -not (Get-Copy) })
     Test-That 'the program is gone' (Wait-For { -not (Test-Path $app) })
     Test-That 'it is gone from the Start menu' (-not (Test-Path $shortcut))
     Test-That 'it is gone from the list of installed apps' (-not (Test-Path $apps))
     Test-That 'it no longer starts with Windows' (-not (Get-Startup))
+    Test-That 'Win+V was given back to Windows' ((Get-ItemProperty $explorer).DisabledHotkeys -eq "$($windowsList -replace 'V')Q")
+    Test-That 'nothing is remembered about it' (-not (Get-ItemProperty $ours -ErrorAction SilentlyContinue).$copy)
     Test-That 'the history was kept' (Test-Path "$history\history.db")
 } finally {
     $env:PASTEJAY_DATA = $before
     Get-Copy | Stop-Process
     Remove-ItemProperty $run $name, $oldName -ErrorAction SilentlyContinue
+    Remove-ItemProperty $ours $copy -ErrorAction SilentlyContinue
+    if ($null -eq $windowsList) { Remove-ItemProperty $explorer DisabledHotkeys -ErrorAction SilentlyContinue }
+    else { Set-ItemProperty $explorer DisabledHotkeys $windowsList }
     foreach ($place in $oldApp, $oldShortcut) { if (Test-Path $place) { Remove-Item $place -Recurse -Force } }
     if (Test-Path $history) { Remove-Item $history -Recurse -Force }
     Remove-Item $setup -ErrorAction SilentlyContinue

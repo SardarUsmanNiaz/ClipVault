@@ -57,7 +57,8 @@ shortcut, type any word you remember, and paste.
 ## Doesn't Windows already do this?
 
 A little. <kbd>Win</kbd> + <kbd>V</kbd> is handy for the last few things you
-copied. Pastejay is for everything before that, and you can use both.
+copied. Pastejay is for everything before that. You can use both, or let Pastejay
+take over <kbd>Win</kbd> + <kbd>V</kbd>.
 
 | | Windows clipboard history | Pastejay |
 |---|---|---|
@@ -86,7 +87,8 @@ copied. Pastejay is for everything before that, and you can use both.
 1. **[Download Pastejay](../../releases/latest/download/Pastejay-Setup.exe)** and
    open it. It doesn't need an administrator.
 2. Copy a few things, like you always do.
-3. Press <kbd>Win</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd>.
+3. Press <kbd>Win</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd>. Pastejay also offers to use
+   <kbd>Win</kbd> + <kbd>V</kbd> instead.
 
 > [!NOTE]
 > Pastejay isn't signed yet, so Windows may say it "protected your PC". If you
@@ -96,7 +98,7 @@ copied. Pastejay is for everything before that, and you can use both.
 
 | Press | To |
 |---|---|
-| <kbd>Win</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> | Open Pastejay. You can change this in Settings |
+| <kbd>Win</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> | Open Pastejay. In Settings, you can choose <kbd>Win</kbd> + <kbd>V</kbd> or another shortcut |
 | <kbd>Enter</kbd> | Paste |
 | <kbd>Shift</kbd> + <kbd>Enter</kbd> | Paste as plain text |
 | <kbd>Ctrl</kbd> + <kbd>1</kbd> … <kbd>9</kbd> | Paste one of the first nine |
@@ -137,6 +139,21 @@ account on this PC. Nothing is ever sent anywhere.
 Encryption can't protect it from other programs that run under your own Windows
 account. And because the key belongs to this PC, a copy of the folder is not a
 backup.
+
+</details>
+
+<details>
+<summary><b>What happens when Pastejay takes over Win + V?</b></summary>
+
+<br>
+
+Windows keeps that shortcut for itself, so Pastejay adds it to a Windows setting
+for your account (`DisabledHotkeys`). Windows reads that when you sign in, so you
+may have to sign out and back in once.
+
+From then on, <kbd>Win</kbd> + <kbd>V</kbd> only works while Pastejay is running.
+Windows gets it back at the next sign-in after you choose another shortcut or
+remove Pastejay.
 
 </details>
 
