@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "A fast, private clipboard history for Windows"
 repository = "https://github.com/SardarUsmanNiaz/ClipVault"
+license = "MIT"
 
 [dependencies]
 blake3 = "1.8"
@@ -12,7 +13,7 @@ image = { version = "0.25", default-features = false, features = ["png", "bmp"] 
 jiff = "1.1"
 memchr = "2.8"
 rusqlite = { version = "0.44", features = ["bundled"] }
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "system-tray", "unstable-winit-030"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "system-tray", "unstable-winit-030"] }
 
 # Same version Slint uses, so it is only compiled once.
 [dependencies.windows]

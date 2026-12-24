@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use clipvault::clipboard::{Content, Found, read, write};
 use clipvault::picture::Pixels;
-use clipvault::watcher::{Event, Watcher};
+use clipvault::watcher::{Event, Watcher, running_copy};
 use windows::Win32::Foundation::{GENERIC_ALL, HANDLE, HWND};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, PCWSTR, w};
 
 const TEXT: u32 = 13;
+const NAME: &str = "ClipVault test";
 
 struct Clipboard {
     window: HWND,
@@ -239,6 +240,7 @@ fn watch() -> (Watcher, Receiver<Event>) {
     let (sender, events) = channel();
     let desktop = unsafe { GetThreadDesktop(GetCurrentThreadId()) }.unwrap().0 as usize;
     let watcher = Watcher::start_with(
+        NAME,
         move |event| drop(sender.send(event)),
         move |run| {
             std::thread::spawn(move || {
@@ -321,6 +323,28 @@ fn answer_windows_until(done: impl Fn() -> bool) {
         }
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+
+#[test]
+fn starting_a_second_copy_opens_the_first() {
+    let _clipboard = clipboard();
+    assert!(running_copy(NAME).is_none());
+    let (_watcher, events) = watch();
+    assert!(running_copy("ClipVault with another history").is_none());
+
+    assert!(running_copy(NAME).unwrap().open());
+    let event = events.recv_timeout(Duration::from_secs(2));
+    assert!(matches!(event, Ok(Event::Hotkey)), "{event:?}");
+}
+
+#[test]
+fn a_running_copy_can_be_asked_to_quit() {
+    let _clipboard = clipboard();
+    let (_watcher, events) = watch();
+    // The running copy is this test, which won't stop, so this must say so.
+    assert!(!running_copy(NAME).unwrap().quit(Duration::from_millis(50)));
+    let event = events.recv_timeout(Duration::from_secs(2));
+    assert!(matches!(event, Ok(Event::Quit)), "{event:?}");
 }
 
 #[test]

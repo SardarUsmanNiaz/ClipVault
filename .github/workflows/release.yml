@@ -1,0 +1,31 @@
+# Pushing a tag such as v0.1.0 tests ClipVault, builds the installer and
+# publishes it as a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version in Cargo.toml
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Cargo.toml says $version" }
+      - name: Test the program
+        run: cargo test --locked
+      - name: Build the installer
+        run: ./installer/build.ps1
+      - name: Test installing, updating and removing
+        run: ./installer/test.ps1
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME target/installer/ClipVault-Setup.exe --verify-tag --title "ClipVault $env:GITHUB_REF_NAME" --generate-notes

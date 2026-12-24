@@ -61,23 +61,21 @@ ClipVault sleeps until you copy something. Measured on one Windows 11 PC:
 | Opening the window | **30–40 ms** |
 | Searching 50,000 items | **under 2 ms** |
 | Processor time while idle | **0 ms** over 10 seconds |
-| Memory | **about 60 MB** |
+| Memory | **about 5 MB** waiting, up to 14 MB while open |
 
 ## Get started
 
-There is no installer yet, so for now you build it yourself. You need
-[Rust](https://rustup.rs) and the
-[Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
-with a Windows SDK.
+1. **[Download ClipVault-Setup.exe](https://github.com/SardarUsmanNiaz/ClipVault/releases/latest/download/ClipVault-Setup.exe)**
+   and open it. It doesn't need an administrator.
+2. Copy a few things.
+3. Press <kbd>Win</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd>.
 
-```powershell
-git clone https://github.com/SardarUsmanNiaz/ClipVault.git
-cd ClipVault
-cargo build --release
-.\target\release\clipvault.exe
-```
+> [!NOTE]
+> The installer isn't signed yet, so Windows may say it "protected your PC". If
+> you downloaded it from this page, choose **More info**, then **Run anyway**.
 
-Copy a few things, then press <kbd>Win</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd>.
+To update, install the new version over the old one. To remove ClipVault, use
+Windows Settings. It keeps your history unless you choose to delete it.
 
 ## Shortcuts
 
@@ -134,9 +132,17 @@ ClipVault finds every word you type, in any order. To narrow it down, add:
 
 <br>
 
+You need [Rust](https://rustup.rs) and the
+[Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+with a Windows SDK. The installer also needs
+[Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 or newer.
+
 ```powershell
+cargo run                                 # start it
 cargo test                                # every test
 cargo run --release --example speed       # measures a history of 50,000 items
+.\installer\build.ps1                     # makes ClipVault-Setup.exe
+.\installer\test.ps1                      # installs, updates and removes a test copy
 ```
 
 The clipboard tests create a private clipboard, so they don't touch yours.
@@ -157,6 +163,7 @@ While it runs, the demo copy also saves what you copy, in the `demo` folder.
 | `ui` | The interface |
 | `tests` | Clipboard and storage tests |
 | `examples` | Demo history and the speed check |
+| `installer` | The installer and its test |
 
 </details>
 
@@ -164,6 +171,6 @@ While it runs, the demo copy also saves what you copy, in the `demo` folder.
 
 <div align="center">
 
-The interface is made with [Slint](https://slint.dev).
+[MIT licence](LICENSE) · The interface is made with [Slint](https://slint.dev).
 
 </div>

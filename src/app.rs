@@ -41,7 +41,7 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const NAME: &str = "ClipVault";
 /// Set this to keep the history in another folder, for trying things out.
-pub const DATA_VARIABLE: &str = "CLIPVAULT_DATA";
+const DATA_VARIABLE: &str = "CLIPVAULT_DATA";
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const WINDOW_SIZE: (f64, f64) = (820.0, 560.0);
 const MESSAGE_TIME: Duration = Duration::from_secs(6);
@@ -102,7 +102,7 @@ pub fn run() -> Result<()> {
         .select()?;
 
     let saving = store.clone();
-    let watcher = Watcher::start(move |event| match event {
+    let watcher = Watcher::start(&copy_name(), move |event| match event {
         Event::Copied(clip) => match saving.lock().add(&clip) {
             Ok(_) => on_app(|app| app.reload_if_open()),
             Err(error) => on_app(move |app| app.report(&error)),
@@ -110,6 +110,9 @@ pub fn run() -> Result<()> {
         Event::Hotkey => on_app(|app| app.toggle()),
         Event::Missed => on_app(|app| {
             app.message("Another app was using the clipboard, so one copy wasn't saved.");
+        }),
+        Event::Quit => on_app(|_| {
+            let _ = slint::quit_event_loop();
         }),
     })?;
 
@@ -139,6 +142,14 @@ pub fn run() -> Result<()> {
     app.close();
     APP.set(None);
     Ok(())
+}
+
+/// Every history folder has at most one running ClipVault, found by this name.
+pub fn copy_name() -> String {
+    match std::env::var_os(DATA_VARIABLE) {
+        Some(folder) => format!("ClipVault clipboard {}", folder.to_string_lossy()),
+        None => "ClipVault clipboard".into(),
+    }
 }
 
 fn data_folder() -> Result<PathBuf> {

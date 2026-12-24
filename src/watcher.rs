@@ -4,19 +4,21 @@
 //! time while idle.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::DataExchange::{AddClipboardFormatListener, GetClipboardOwner};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, CreateWindowExW, DestroyWindow, DispatchMessageW,
-    FindWindowExW, GetForegroundWindow, GetMessageW, HWND_MESSAGE, KillTimer, MSG, PostMessageW,
-    SetTimer, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLIPBOARDUPDATE, WM_HOTKEY, WM_TIMER,
+    FindWindowExW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, HWND_MESSAGE,
+    KillTimer, MSG, PostMessageW, SetTimer, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP,
+    WM_CLIPBOARDUPDATE, WM_HOTKEY, WM_TIMER,
 };
-use windows::core::{Error, PCWSTR, Result, w};
+use windows::core::{Error, HSTRING, Owned, Result, w};
 
 use crate::apps::app_of_window;
 use crate::capture::to_clip;
@@ -25,10 +27,11 @@ use crate::hotkey::Hotkey;
 use crate::source::{App, attribute};
 use crate::store::NewClip;
 
-const WINDOW_NAME: PCWSTR = w!("ClipVault clipboard");
 const COMMAND_WAITING: u32 = WM_APP;
 /// Sent when ClipVault is started while it is already running.
 const OPEN_REQUEST: u32 = WM_APP + 1;
+/// Sent by the installer, which has to replace or remove the program.
+const QUIT_REQUEST: u32 = WM_APP + 2;
 const READ_TIMER: usize = 1;
 /// Some apps fill the clipboard in several steps. Wait for the last one.
 const SETTLE_MS: u32 = 80;
@@ -42,6 +45,8 @@ pub enum Event {
     Hotkey,
     /// Another app kept the clipboard locked, so a copy could not be saved.
     Missed,
+    /// The installer needs ClipVault to stop.
+    Quit,
 }
 
 enum Command {
@@ -62,8 +67,9 @@ pub struct Watcher {
 }
 
 impl Watcher {
-    pub fn start(on_event: impl Fn(Event) + Send + 'static) -> Result<Self> {
-        Self::start_with(on_event, |run| {
+    /// `name` is how `running_copy` finds this copy of ClipVault.
+    pub fn start(name: &str, on_event: impl Fn(Event) + Send + 'static) -> Result<Self> {
+        Self::start_with(name, on_event, |run| {
             std::thread::spawn(run);
         })
     }
@@ -71,12 +77,14 @@ impl Watcher {
     /// Like `start`, but lets the caller choose the thread. `spawn` must run the
     /// function it receives on another thread.
     pub fn start_with(
+        name: &str,
         on_event: impl Fn(Event) + Send + 'static,
         spawn: impl FnOnce(Box<dyn FnOnce() + Send>),
     ) -> Result<Self> {
         let (commands, received) = channel();
         let (started, window) = channel();
-        spawn(Box::new(move || match create_window() {
+        let name = HSTRING::from(name);
+        spawn(Box::new(move || match create_window(&name) {
             Ok(window) => {
                 let _ = started.send(Ok(window.0 as usize));
                 Listener::new(window, received, on_event).run();
@@ -133,27 +141,56 @@ impl Drop for Watcher {
     }
 }
 
-/// Asks a ClipVault that is already running to open. Returns whether there is one.
-pub fn open_running_instance() -> bool {
-    // SAFETY: only looks up a window and posts a message to it.
-    unsafe {
-        let window = FindWindowExW(Some(HWND_MESSAGE), None, w!("STATIC"), WINDOW_NAME);
-        let Ok(window) = window else {
-            return false;
-        };
+/// A ClipVault that is already running.
+pub struct RunningCopy {
+    window: HWND,
+}
+
+pub fn running_copy(name: &str) -> Option<RunningCopy> {
+    // SAFETY: only looks up a window.
+    let window =
+        unsafe { FindWindowExW(Some(HWND_MESSAGE), None, w!("STATIC"), &HSTRING::from(name)) };
+    window.ok().map(|window| RunningCopy { window })
+}
+
+impl RunningCopy {
+    /// Asks it to open its window. Returns whether it could be asked.
+    pub fn open(&self) -> bool {
         // Lets the other ClipVault come to the front.
-        let _ = AllowSetForegroundWindow(ASFW_ANY);
-        PostMessageW(Some(window), OPEN_REQUEST, WPARAM(0), LPARAM(0)).is_ok()
+        // SAFETY: takes no pointers.
+        let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+        self.post(OPEN_REQUEST)
+    }
+
+    /// Asks it to stop. Returns whether it has stopped within `patience`.
+    pub fn quit(&self, patience: Duration) -> bool {
+        let mut process = 0;
+        // SAFETY: `process` outlives the call.
+        unsafe { GetWindowThreadProcessId(self.window, Some(&mut process)) };
+        // SAFETY: the handle is closed by `Owned` and nothing else.
+        let process = match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, process) } {
+            Ok(handle) => unsafe { Owned::new(handle) },
+            Err(_) => return false,
+        };
+        let patience = patience.as_millis().try_into().unwrap_or(u32::MAX);
+        // SAFETY: the handle is open.
+        self.post(QUIT_REQUEST)
+            && unsafe { WaitForSingleObject(*process, patience) } == WAIT_OBJECT_0
+    }
+
+    fn post(&self, message: u32) -> bool {
+        // SAFETY: only posts a message. A window that is gone is an error.
+        unsafe { PostMessageW(Some(self.window), message, WPARAM(0), LPARAM(0)) }.is_ok()
     }
 }
 
-fn create_window() -> Result<HWND> {
+fn create_window(name: &HSTRING) -> Result<HWND> {
     // SAFETY: the window is created, used and destroyed on this thread.
     unsafe {
         let window = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             w!("STATIC"),
-            WINDOW_NAME,
+            name,
             WINDOW_STYLE(0),
             0,
             0,
@@ -214,6 +251,7 @@ impl<F: Fn(Event)> Listener<F> {
                 WM_CLIPBOARDUPDATE => {}
                 WM_TIMER if message.wParam.0 == READ_TIMER => self.read_copy(),
                 WM_HOTKEY | OPEN_REQUEST => (self.on_event)(Event::Hotkey),
+                QUIT_REQUEST => (self.on_event)(Event::Quit),
                 COMMAND_WAITING => {
                     while let Ok(command) = self.commands.try_recv() {
                         if matches!(command, Command::Quit) {
