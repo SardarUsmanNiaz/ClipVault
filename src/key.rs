@@ -1,7 +1,7 @@
 //! The secret key that protects the history.
 //!
 //! Windows encrypts the key file for the signed-in user (DPAPI), so copying
-//! ClipVault's files to another PC or account doesn't make them readable.
+//! Pastejay's files to another PC or account doesn't make them readable.
 
 use std::fmt;
 use std::path::Path;

@@ -1,22 +1,26 @@
-; Makes ClipVault-Setup.exe with Inno Setup. Run build.ps1 instead of this file.
+; Makes Pastejay-Setup.exe with Inno Setup. Run build.ps1 instead of this file.
 ;
 ; It installs for the current user only, so it never asks for an administrator.
-; test.ps1 passes other values for these, to stay away from the real ClipVault.
+; test.ps1 passes other values for these, to stay away from the real Pastejay.
 
 #ifndef Name
-  #define Name "ClipVault"
+  #define Name "Pastejay"
 #endif
 #ifndef Id
   #define Id "{791FC57E-C764-4ADF-91E3-4475875B3687}"
 #endif
 #ifndef HistoryFolder
-  #define HistoryFolder "{localappdata}\ClipVault"
+  #define HistoryFolder "{localappdata}\Pastejay"
+#endif
+; What the app was called before version 0.2.0. Its place is taken over.
+#ifndef OldName
+  #define OldName "ClipVault"
 #endif
 #ifndef Output
-  #define Output "ClipVault-Setup"
+  #define Output "Pastejay-Setup"
 #endif
 
-#define Program "..\target\installer\release\clipvault.exe"
+#define Program "..\target\installer\release\pastejay.exe"
 #define Version GetStringFileInfo(Program, "ProductVersion")
 #define Website "https://github.com/SardarUsmanNiaz/ClipVault"
 
@@ -34,18 +38,20 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 DefaultDirName={autopf}\{#Name}
+; Not the ClipVault folder when updating from that.
+UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-; ClipVault has no taskbar window, so it is closed with --quit below instead.
+; Pastejay has no taskbar window, so it is closed with --quit below instead.
 CloseApplications=no
 SetupIconFile=..\assets\icon.ico
-UninstallDisplayIcon={app}\clipvault.exe
+UninstallDisplayIcon={app}\pastejay.exe
 UninstallDisplayName={#Name}
 WizardStyle=modern dynamic windows11
 WizardImageFile=side.png
 WizardImageFileDynamicDark=side.png
 WizardSmallImageFile=corner.png
-WizardSmallImageFileDynamicDark=corner-dark.png
+WizardSmallImageFileDynamicDark=corner.png
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\target\installer
@@ -63,21 +69,28 @@ ClickFinish=
 [Files]
 Source: "{#Program}"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\{#OldName}.lnk"
+Type: files; Name: "{autopf}\{#OldName}\clipvault.exe"
+Type: files; Name: "{autopf}\{#OldName}\unins000.exe"
+Type: files; Name: "{autopf}\{#OldName}\unins000.dat"
+Type: dirifempty; Name: "{autopf}\{#OldName}"
+
 [Icons]
-Name: "{autoprograms}\{#Name}"; Filename: "{app}\clipvault.exe"; Comment: "Find and paste what you copied"
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\pastejay.exe"; Comment: "Find and paste what you copied"
 
 [Run]
-Filename: "{app}\clipvault.exe"; Description: "Open {#Name}"; Flags: nowait postinstall skipifsilent
-; A silent update must not leave ClipVault closed, or copies would be missed.
-Filename: "{app}\clipvault.exe"; Parameters: "--hidden"; Flags: nowait; Check: WizardSilent and WasRunning
+Filename: "{app}\pastejay.exe"; Description: "Open {#Name}"; Flags: nowait postinstall skipifsilent
+; A silent update must not leave Pastejay closed, or copies would be missed.
+Filename: "{app}\pastejay.exe"; Parameters: "--hidden"; Flags: nowait; Check: WizardSilent and WasRunning
 
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
-  { What "clipvault.exe --quit" answers. }
+  { What "pastejay.exe --quit" answers. }
   Stopped = 0;
   StillRunning = 1;
-  StillRunningText = 'ClipVault is still open. Right-click its icon near the clock, choose Quit, and try again.';
+  StillRunningText = 'Pastejay (or ClipVault, its old name) is still open. Right-click its icon near the clock, choose Quit, and try again.';
 
 var
   Closed: Boolean;
@@ -91,28 +104,32 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
-  ExtractTemporaryFile('clipvault.exe');
-  if not Exec(ExpandConstant('{tmp}\clipvault.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) then
-    Result := 'ClipVault could not start on this PC. ' + SysErrorMessage(Code)
+  ExtractTemporaryFile('pastejay.exe');
+  if not Exec(ExpandConstant('{tmp}\pastejay.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Result := 'Pastejay could not start on this PC. ' + SysErrorMessage(Code)
   else if Code = StillRunning then
     Result := StillRunningText
   else if Code = Stopped then
     Closed := True;
 end;
 
-{ Starting with Windows is chosen in ClipVault. This only keeps it working when
-  an older copy in another folder was registered. }
+{ Starting with Windows is chosen in Pastejay. This only keeps it working when
+  an older copy in another folder, or under the old name, was registered. }
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and RegValueExists(HKCU, RunKey, '{#Name}') then
-    RegWriteStringValue(HKCU, RunKey, '{#Name}', ExpandConstant('"{app}\clipvault.exe" --hidden'));
+  if (CurStep = ssPostInstall)
+    and (RegValueExists(HKCU, RunKey, '{#Name}') or RegValueExists(HKCU, RunKey, '{#OldName}')) then
+  begin
+    RegWriteStringValue(HKCU, RunKey, '{#Name}', ExpandConstant('"{app}\pastejay.exe" --hidden'));
+    RegDeleteValue(HKCU, RunKey, '{#OldName}');
+  end;
 end;
 
 procedure CloseBeforeUninstall;
 var
   Code: Integer;
 begin
-  while Exec(ExpandConstant('{app}\clipvault.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code)
+  while Exec(ExpandConstant('{app}\pastejay.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code)
     and (Code = StillRunning) do
     if SuppressibleMsgBox(StillRunningText, mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then
       Abort;
@@ -135,7 +152,7 @@ begin
   Folder := ExpandConstant('{#HistoryFolder}');
   if DirExists(Folder) and (SuppressibleMsgBox(
     'Do you also want to delete your saved clipboard history, including pinned items?' + #13#10#13#10 +
-    'This can''t be undone. Choose No to keep it for the next time you install ClipVault.',
+    'This can''t be undone. Choose No to keep it for the next time you install Pastejay.',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then
     DelTree(Folder, True, True, True);
 end;

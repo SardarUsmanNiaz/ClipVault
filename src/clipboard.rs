@@ -17,8 +17,8 @@ use windows::core::{HSTRING, Result};
 use crate::picture::{self, Pixels};
 use crate::rules::{self, Copy};
 
-/// Marks content that ClipVault put on the clipboard.
-const OUR_FORMAT: &str = "ClipVault Item";
+/// Marks content that Pastejay put on the clipboard.
+const OUR_FORMAT: &str = "Pastejay Item";
 const PNG_FORMAT: &str = "PNG";
 /// Formats that keep bold text, links, tables and so on when pasting.
 const RICH_FORMATS: [&str; 2] = ["HTML Format", "Rich Text Format"];
@@ -27,7 +27,7 @@ const TEXT: u32 = CF_UNICODETEXT.0 as u32;
 const BITMAP: u32 = CF_DIB.0 as u32;
 const FILES: u32 = CF_HDROP.0 as u32;
 
-/// Anything larger is left out, to keep ClipVault light.
+/// Anything larger is left out, to keep Pastejay light.
 const MAX_TEXT_BYTES: usize = 20 * 1024 * 1024;
 const MAX_IMAGE_BYTES: usize = 500 * 1024 * 1024;
 
@@ -35,7 +35,7 @@ const MAX_IMAGE_BYTES: usize = 500 * 1024 * 1024;
 const OPEN_ATTEMPTS: u32 = 20;
 const OPEN_RETRY: Duration = Duration::from_millis(10);
 
-/// Something on the clipboard that ClipVault can keep.
+/// Something on the clipboard that Pastejay can keep.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Content {
     Text {
@@ -52,9 +52,9 @@ pub enum Found {
     Content(Content),
     /// Marked as private, or from an excluded app. It was not read.
     Private,
-    /// ClipVault put it there itself.
+    /// Pastejay put it there itself.
     Ours,
-    /// Empty, or a kind of content ClipVault doesn't keep.
+    /// Empty, or a kind of content Pastejay doesn't keep.
     Nothing,
 }
 

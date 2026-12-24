@@ -1,42 +1,45 @@
-# Installs, updates and removes a copy named "ClipVault Test", and checks each step.
-# It has its own name, folder and history, so the real ClipVault is left alone.
+# Installs, updates and removes a copy named "Pastejay Test", and checks each step.
+# It has its own name, folder and history, so the real Pastejay is left alone.
 # Run build.ps1 first: this uses the program it built.
 $ErrorActionPreference = 'Stop'
-$name = 'ClipVault Test'
+$name = 'Pastejay Test'
 $id = '{AF0CAF39-B17D-4AAC-A01B-33C2027BA69D}'
+$oldName = 'ClipVault Test'
+$oldApp = "$env:LOCALAPPDATA\Programs\$oldName"
+$oldShortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$oldName.lnk"
 $app = "$env:LOCALAPPDATA\Programs\$name"
-$program = "$app\clipvault.exe"
+$program = "$app\pastejay.exe"
 $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\$name.lnk"
 $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${id}_is1"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $history = "$env:LOCALAPPDATA\$name"
-$setup = "$(Split-Path $PSScriptRoot)\target\installer\ClipVault-Test-Setup.exe"
+$setup = "$(Split-Path $PSScriptRoot)\target\installer\Pastejay-Test-Setup.exe"
 $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
 $script:failed = 0
 
 function Test-That($what, $result) {
     if ($result) { "ok      $what" } else { "FAILED  $what"; $script:failed++ }
 }
-# Not "Start-Process -Wait": that also waits for the ClipVault an update reopens.
+# Not "Start-Process -Wait": that also waits for the Pastejay an update reopens.
 function Invoke-Setup {
     $process = Start-Process $setup $quiet -PassThru
     $null = $process.Handle
     if (-not $process.WaitForExit(60000)) { throw 'The installer took longer than a minute.' }
     $process.ExitCode
 }
-function Get-Copy { Get-Process clipvault -ErrorAction SilentlyContinue | Where-Object Path -eq $program }
+function Get-Copy { Get-Process pastejay -ErrorAction SilentlyContinue | Where-Object Path -eq $program }
 function Get-Startup { (Get-ItemProperty $run).$name }
 function Wait-For([scriptblock]$condition) {
     for ($i = 0; $i -lt 50; $i++) { if (& $condition) { return $true }; Start-Sleep -Milliseconds 100 }
     $false
 }
 
-if ((Test-Path $app) -or (Test-Path $history)) { throw "Left over from an earlier test: $app or $history" }
-& "$PSScriptRoot\build.ps1" -SkipProgram -Define "Name=$name", "Id=$id", "HistoryFolder={localappdata}\$name", 'Output=ClipVault-Test-Setup'
+foreach ($place in $app, $history, $oldApp) { if (Test-Path $place) { throw "Left over from an earlier test: $place" } }
+& "$PSScriptRoot\build.ps1" -SkipProgram -Define "Name=$name", "Id=$id", "HistoryFolder={localappdata}\$name", "OldName=$oldName", 'Output=Pastejay-Test-Setup'
 
 # Everything started from here uses this history, including the installer's --quit.
-$before = $env:CLIPVAULT_DATA
-$env:CLIPVAULT_DATA = $history
+$before = $env:PASTEJAY_DATA
+$env:PASTEJAY_DATA = $history
 try {
     '-- install'
     Test-That 'the installer finishes' ((Invoke-Setup) -eq 0)
@@ -50,12 +53,24 @@ try {
     $old = Start-Process $program '--hidden' -PassThru
     $null = $old.Handle
     Test-That 'it starts and makes a history' (Wait-For { Test-Path "$history\history.db" })
-    Set-ItemProperty $run $name '"C:\old folder\clipvault.exe" --hidden'
+    Set-ItemProperty $run $name '"C:\old folder\pastejay.exe" --hidden'
     Test-That 'the update finishes' ((Invoke-Setup) -eq 0)
     Test-That 'the old copy was closed' $old.HasExited
     Test-That 'it stopped by itself, without an error' ($old.ExitCode -eq 0)
     Test-That 'it is running again' (Wait-For { Get-Copy })
     Test-That 'starting with Windows uses the new place' ((Get-Startup) -eq "`"$program`" --hidden")
+
+    '-- replace a version that was still called ClipVault'
+    New-Item -ItemType Directory $oldApp | Out-Null
+    'clipvault.exe', 'unins000.exe', 'unins000.dat' | ForEach-Object { Set-Content "$oldApp\$_" 'old' }
+    Set-Content $oldShortcut 'old'
+    Remove-ItemProperty $run $name
+    Set-ItemProperty $run $oldName "`"$oldApp\clipvault.exe`" --hidden"
+    Test-That 'the update finishes' ((Invoke-Setup) -eq 0)
+    Test-That 'the old program is gone' (-not (Test-Path $oldApp))
+    Test-That 'the old name is gone from the Start menu' (-not (Test-Path $oldShortcut))
+    Test-That 'the old name no longer starts with Windows' (-not (Get-ItemProperty $run).$oldName)
+    Test-That 'the new name starts with Windows instead' ((Get-Startup) -eq "`"$program`" --hidden")
 
     '-- remove while it is running'
     Start-Process "$app\unins000.exe" $quiet -Wait
@@ -66,9 +81,10 @@ try {
     Test-That 'it no longer starts with Windows' (-not (Get-Startup))
     Test-That 'the history was kept' (Test-Path "$history\history.db")
 } finally {
-    $env:CLIPVAULT_DATA = $before
+    $env:PASTEJAY_DATA = $before
     Get-Copy | Stop-Process
-    Remove-ItemProperty $run $name -ErrorAction SilentlyContinue
+    Remove-ItemProperty $run $name, $oldName -ErrorAction SilentlyContinue
+    foreach ($place in $oldApp, $oldShortcut) { if (Test-Path $place) { Remove-Item $place -Recurse -Force } }
     if (Test-Path $history) { Remove-Item $history -Recurse -Force }
     Remove-Item $setup -ErrorAction SilentlyContinue
 }

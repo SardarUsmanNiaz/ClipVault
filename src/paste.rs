@@ -33,7 +33,7 @@ const MODIFIERS: [VIRTUAL_KEY; 8] = [
 ];
 
 /// Whether Windows stops us from pasting into this window. It does when the app
-/// runs as administrator and ClipVault doesn't.
+/// runs as administrator and Pastejay doesn't.
 pub fn is_protected(window: HWND) -> bool {
     let mut id = 0;
     // SAFETY: handles are closed once, and a missing window is an error.

@@ -1,14 +1,14 @@
 //! Fills a folder with made-up history, for trying the interface:
 //!
 //!     cargo run --example demo_history -- <folder> [extra items]
-//!     set CLIPVAULT_DATA=<folder>
+//!     set PASTEJAY_DATA=<folder>
 
-use clipvault::capture::to_clip;
-use clipvault::clipboard::Content;
-use clipvault::picture::Pixels;
-use clipvault::setup::open_history;
-use clipvault::store::Source;
-use clipvault::watcher::now;
+use pastejay::capture::to_clip;
+use pastejay::clipboard::Content;
+use pastejay::picture::Pixels;
+use pastejay::setup::open_history;
+use pastejay::store::Source;
+use pastejay::watcher::now;
 
 const MINUTE: i64 = 60 * 1000;
 

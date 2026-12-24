@@ -1,4 +1,4 @@
-//! The shortcuts that can open ClipVault.
+//! The shortcuts that can open Pastejay.
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, VK_OEM_3, VK_SPACE,

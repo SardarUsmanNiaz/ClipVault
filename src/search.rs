@@ -2,7 +2,7 @@
 //!
 //! The history is encrypted on disk, so it can't be searched there. The index is
 //! loaded when the window opens and dropped when it closes, which keeps
-//! ClipVault small while idle.
+//! Pastejay small while idle.
 
 use memchr::memmem::Finder;
 

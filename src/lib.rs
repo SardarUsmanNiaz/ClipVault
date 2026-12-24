@@ -1,4 +1,4 @@
-//! ClipVault: a fast, private clipboard history for Windows.
+//! Pastejay: a fast, private clipboard history for Windows.
 
 pub mod apps;
 pub mod capture;

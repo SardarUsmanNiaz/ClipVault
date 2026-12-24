@@ -60,7 +60,7 @@ export component AppWindow inherits Window {
         history.go-to(history.selected);
     }
 
-    title: "ClipVault";
+    title: "Pastejay";
     icon: @image-url("../assets/icon.svg");
     width: 820px;
     height: 560px;
@@ -158,12 +158,12 @@ export component Tray inherits SystemTrayIcon {
     callback quit;
 
     icon: root.paused ? @image-url("../assets/icon-paused.svg") : @image-url("../assets/icon.svg");
-    tooltip: root.paused ? "ClipVault (paused)" : "ClipVault";
+    tooltip: root.paused ? "Pastejay (paused)" : "Pastejay";
     clicked => { root.open(); }
 
     Menu {
         MenuItem {
-            title: "Open ClipVault";
+            title: "Open Pastejay";
             activated => { root.open(); }
         }
         MenuItem {
@@ -176,7 +176,7 @@ export component Tray inherits SystemTrayIcon {
         }
         MenuSeparator { }
         MenuItem {
-            title: "Quit ClipVault";
+            title: "Quit Pastejay";
             activated => { root.quit(); }
         }
     }

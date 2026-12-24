@@ -416,6 +416,15 @@ export component HistoryPage inherits Rectangle {
                         alignment: center;
                         padding: 32px;
                         spacing: 6px;
+                        if root.history-empty: HorizontalLayout {
+                            alignment: center;
+                            padding-bottom: 12px;
+                            Image {
+                                source: @image-url("../assets/icon.svg");
+                                width: 72px;
+                                height: 72px;
+                            }
+                        }
                         Text {
                             text: root.history-empty ? "Nothing here yet" : "No matches";
                             color: Theme.text;

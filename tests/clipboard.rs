@@ -6,9 +6,9 @@ use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
-use clipvault::clipboard::{Content, Found, read, write};
-use clipvault::picture::Pixels;
-use clipvault::watcher::{Event, Watcher, running_copy};
+use pastejay::clipboard::{Content, Found, read, write};
+use pastejay::picture::Pixels;
+use pastejay::watcher::{Event, Watcher, running_copy};
 use windows::Win32::Foundation::{GENERIC_ALL, HANDLE, HWND};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
@@ -26,7 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, PCWSTR, w};
 
 const TEXT: u32 = 13;
-const NAME: &str = "ClipVault test";
+const NAME: &str = "Pastejay test";
 
 struct Clipboard {
     window: HWND,
@@ -44,7 +44,7 @@ fn clipboard() -> Clipboard {
                 .expect("a private window station");
             SetProcessWindowStation(station).expect("switching to the private window station");
             let flags = DESKTOP_CONTROL_FLAGS(0);
-            let name = w!("ClipVaultTest");
+            let name = w!("PastejayTest");
             CreateDesktopW(name, PCWSTR::null(), None, flags, GENERIC_ALL.0, None)
                 .expect("a private desktop")
                 .0 as usize
@@ -174,7 +174,7 @@ fn everything_we_write_is_recognised_as_ours() {
     assert_eq!(clipboard.read(), Found::Ours);
 }
 
-/// Copies what is on the clipboard again without ClipVault's own mark.
+/// Copies what is on the clipboard again without Pastejay's own mark.
 fn written_for_other_apps(clipboard: &Clipboard, content: &Content, formats: &[u32]) -> Found {
     write(clipboard.window, content).unwrap();
     let copied: Vec<(u32, Vec<u8>)> = formats
@@ -182,7 +182,7 @@ fn written_for_other_apps(clipboard: &Clipboard, content: &Content, formats: &[u
         .map(|format| {
             (
                 *format,
-                clipvault::clipboard::raw(clipboard.window, *format)
+                pastejay::clipboard::raw(clipboard.window, *format)
                     .unwrap()
                     .unwrap(),
             )
@@ -330,7 +330,7 @@ fn starting_a_second_copy_opens_the_first() {
     let _clipboard = clipboard();
     assert!(running_copy(NAME).is_none());
     let (_watcher, events) = watch();
-    assert!(running_copy("ClipVault with another history").is_none());
+    assert!(running_copy("Pastejay with another history").is_none());
 
     assert!(running_copy(NAME).unwrap().open());
     let event = events.recv_timeout(Duration::from_secs(2));

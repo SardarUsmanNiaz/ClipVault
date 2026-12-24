@@ -2,19 +2,19 @@
 
 use std::cell::{Cell, RefCell};
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use clipvault::classify::Kind;
-use clipvault::clipboard::Content;
-use clipvault::hotkey::{self, HOTKEYS};
-use clipvault::picture::{self, Pixels};
-use clipvault::session::{Session, SharedStore};
-use clipvault::startup::{self, RUN_KEY};
-use clipvault::store::{self, Clip};
-use clipvault::watcher::{Event, Watcher, now};
-use clipvault::{apps, describe, paste, setup};
+use pastejay::classify::Kind;
+use pastejay::clipboard::Content;
+use pastejay::hotkey::{self, HOTKEYS};
+use pastejay::picture::{self, Pixels};
+use pastejay::session::{Session, SharedStore};
+use pastejay::startup::{self, RUN_KEY};
+use pastejay::store::{self, Clip};
+use pastejay::watcher::{Event, Watcher, now, running_copy};
+use pastejay::{apps, describe, paste, setup};
 use slint::winit_030::winit::dpi::PhysicalPosition;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::winit::platform::windows::{CornerPreference, WindowAttributesExtWindows};
@@ -39,9 +39,13 @@ slint::include_modules!();
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-const NAME: &str = "ClipVault";
+const NAME: &str = "Pastejay";
+/// What the app was called before version 0.2.0.
+const OLD_NAME: &str = "ClipVault";
 /// Set this to keep the history in another folder, for trying things out.
-const DATA_VARIABLE: &str = "CLIPVAULT_DATA";
+const DATA_VARIABLE: &str = "PASTEJAY_DATA";
+/// How long another copy gets to stop.
+pub const PATIENCE: Duration = Duration::from_secs(10);
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const WINDOW_SIZE: (f64, f64) = (820.0, 560.0);
 const MESSAGE_TIME: Duration = Duration::from_secs(6);
@@ -73,7 +77,7 @@ fn on_app(action: impl FnOnce(&Rc<App>) + Send + 'static) {
 
 pub fn show_error(text: &str) {
     // SAFETY: both strings outlive the call.
-    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("ClipVault"), MB_ICONERROR) };
+    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("Pastejay"), MB_ICONERROR) };
 }
 
 pub fn run() -> Result<()> {
@@ -84,6 +88,7 @@ pub fn run() -> Result<()> {
     unsafe { std::env::set_var("SLINT_DESTROY_WINDOW_ON_HIDE", "1") };
 
     let folder = data_folder()?;
+    bring_old_history(&folder)?;
     let opened = setup::open_history(&folder)?;
     let store = SharedStore::new(opened.store);
 
@@ -144,12 +149,38 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
-/// Every history folder has at most one running ClipVault, found by this name.
+/// Every history folder has at most one running Pastejay, found by this name.
 pub fn copy_name() -> String {
+    name_with_folder(NAME)
+}
+
+/// The same for a version that was still called ClipVault.
+pub fn old_copy_name() -> String {
+    name_with_folder(OLD_NAME)
+}
+
+fn name_with_folder(app: &str) -> String {
     match std::env::var_os(DATA_VARIABLE) {
-        Some(folder) => format!("ClipVault clipboard {}", folder.to_string_lossy()),
-        None => "ClipVault clipboard".into(),
+        Some(folder) => format!("{app} clipboard {}", folder.to_string_lossy()),
+        None => format!("{app} clipboard"),
     }
+}
+
+/// Takes over the history from when the app was called ClipVault.
+fn bring_old_history(folder: &Path) -> Result<()> {
+    let old = folder.with_file_name(OLD_NAME);
+    if std::env::var_os(DATA_VARIABLE).is_some() || !setup::has_old_history(&old, folder) {
+        return Ok(());
+    }
+    // It must not be writing to the history while that moves.
+    if running_copy(&old_copy_name()).is_some_and(|copy| !copy.quit(PATIENCE)) {
+        return Err(
+            "ClipVault, the old version, is still open. Right-click its icon near the \
+                    clock, choose Quit, and start Pastejay again."
+                .into(),
+        );
+    }
+    Ok(setup::move_old_history(&old, folder)?)
 }
 
 fn data_folder() -> Result<PathBuf> {
@@ -178,7 +209,7 @@ struct App {
     watcher: Watcher,
     excluded: Rc<VecModel<SharedString>>,
     visible: Cell<bool>,
-    /// The window the user was working in before opening ClipVault.
+    /// The window the user was working in before opening Pastejay.
     previous: Cell<HWND>,
     /// Increases with every selection, so a slow image can't replace a newer one.
     selection: Cell<u64>,
@@ -341,7 +372,7 @@ impl App {
             self.load_rest();
         }
         if let Err(error) = self.window.show() {
-            show_error(&format!("ClipVault could not open its window.\n\n{error}"));
+            show_error(&format!("Pastejay could not open its window.\n\n{error}"));
             return;
         }
         self.bring_to_front();
@@ -582,7 +613,7 @@ impl App {
     fn offer_startup(&self) {
         if startup::command(RUN_KEY, NAME).is_none() {
             self.set_message(
-                "ClipVault is ready. Start it when you sign in to Windows?",
+                "Pastejay is ready. Start it when you sign in to Windows?",
                 MessageAction::StartWithWindows,
             );
             // This one waits for an answer.

@@ -778,23 +778,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "clipvault"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "chacha20poly1305",
- "image",
- "jiff",
- "memchr",
- "rusqlite",
- "slint",
- "slint-build",
- "tempfile",
- "windows",
- "winresource",
-]
-
-[[package]]
 name = "clru"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3357,6 +3340,23 @@ dependencies = [
  "parley_data",
  "parley_emoji",
  "skrifa 0.44.0",
+]
+
+[[package]]
+name = "pastejay"
+version = "0.2.0"
+dependencies = [
+ "blake3",
+ "chacha20poly1305",
+ "image",
+ "jiff",
+ "memchr",
+ "rusqlite",
+ "slint",
+ "slint-build",
+ "tempfile",
+ "windows",
+ "winresource",
 ]
 
 [[package]]

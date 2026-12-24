@@ -1,4 +1,4 @@
-//! What the ClipVault window is showing: the search, the results, and changes
+//! What the Pastejay window is showing: the search, the results, and changes
 //! made to them.
 
 use std::sync::{Arc, Mutex, MutexGuard};

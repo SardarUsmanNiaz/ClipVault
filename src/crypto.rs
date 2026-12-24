@@ -1,4 +1,4 @@
-//! Encrypts everything ClipVault writes to disk.
+//! Encrypts everything Pastejay writes to disk.
 
 use chacha20poly1305::aead::{Aead, Generate, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
@@ -16,6 +16,8 @@ pub struct Vault {
 impl Vault {
     pub fn new(key: &[u8; 32]) -> Self {
         // Separate keys, so fingerprints reveal nothing about the encryption.
+        // Never change these texts, not even the old name of the app in them:
+        // they are part of the key, so every saved history would be unreadable.
         let content_key = blake3::derive_key("ClipVault 2026 content encryption", key);
         Vault {
             cipher: XChaCha20Poly1305::new(&content_key.into()),

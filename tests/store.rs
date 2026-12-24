@@ -1,8 +1,8 @@
 //! What the history has to guarantee, tested against a real database file.
 
-use clipvault::classify::Kind;
-use clipvault::crypto::Vault;
-use clipvault::store::{Image, NewClip, Source, Store};
+use pastejay::classify::Kind;
+use pastejay::crypto::Vault;
+use pastejay::store::{Image, NewClip, Source, Store};
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
 

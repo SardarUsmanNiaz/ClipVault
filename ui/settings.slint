@@ -129,7 +129,7 @@ export component SettingsPage inherits Rectangle {
                         title: "General";
                         Setting {
                             title: "Start with Windows";
-                            note: "ClipVault can only save copies while it is running.";
+                            note: "Pastejay can only save copies while it is running.";
                             Toggle {
                                 label: "Start with Windows";
                                 checked: root.start-with-windows;
@@ -137,7 +137,7 @@ export component SettingsPage inherits Rectangle {
                             }
                         }
                         Setting {
-                            title: "Shortcut to open ClipVault";
+                            title: "Shortcut to open Pastejay";
                             note: root.hotkey-problem;
                             ComboBox {
                                 width: 190px;
@@ -249,7 +249,7 @@ export component SettingsPage inherits Rectangle {
                     Section {
                         title: "About";
                         Text {
-                            text: "ClipVault " + root.version;
+                            text: "Pastejay " + root.version;
                             color: Theme.muted;
                             font-size: 13px;
                         }

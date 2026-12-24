@@ -1,4 +1,4 @@
-//! Starts ClipVault when the user signs in to Windows.
+//! Starts Pastejay when the user signs in to Windows.
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows::Win32::System::Registry::{
@@ -69,7 +69,7 @@ mod tests {
     impl TestKey {
         fn new(name: &str) -> Self {
             TestKey(format!(
-                r"Software\ClipVaultTest-{}-{name}",
+                r"Software\PastejayTest-{}-{name}",
                 std::process::id()
             ))
         }
@@ -86,19 +86,19 @@ mod tests {
     #[test]
     fn a_registered_command_can_be_read_back_and_removed() {
         let key = TestKey::new("roundtrip");
-        let run = "\"C:\\Program Files\\ClipVault\\clipvault.exe\" --hidden";
-        assert_eq!(command(&key.0, "ClipVault"), None);
+        let run = "\"C:\\Program Files\\Pastejay\\pastejay.exe\" --hidden";
+        assert_eq!(command(&key.0, "Pastejay"), None);
 
-        set_command(&key.0, "ClipVault", Some(run)).unwrap();
-        assert_eq!(command(&key.0, "ClipVault").as_deref(), Some(run));
+        set_command(&key.0, "Pastejay", Some(run)).unwrap();
+        assert_eq!(command(&key.0, "Pastejay").as_deref(), Some(run));
 
-        set_command(&key.0, "ClipVault", None).unwrap();
-        assert_eq!(command(&key.0, "ClipVault"), None);
+        set_command(&key.0, "Pastejay", None).unwrap();
+        assert_eq!(command(&key.0, "Pastejay"), None);
     }
 
     #[test]
     fn removing_a_command_that_is_not_there_is_fine() {
         let key = TestKey::new("missing");
-        assert!(set_command(&key.0, "ClipVault", None).is_ok());
+        assert!(set_command(&key.0, "Pastejay", None).is_ok());
     }
 }

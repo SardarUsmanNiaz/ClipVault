@@ -147,7 +147,7 @@ mod tests {
             "const total = items.reduce((a, b) => a + b, 0);",
             "def greet(name):\n    return f\"Hello {name}\"",
             "SELECT id, name FROM users WHERE active = 1;",
-            "{\n  \"name\": \"clipvault\",\n  \"private\": true\n}",
+            "{\n  \"name\": \"pastejay\",\n  \"private\": true\n}",
             "<div class=\"card\">\n  <p>Hello</p>\n</div>",
             "#include <stdio.h>",
         ] {

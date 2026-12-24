@@ -4,8 +4,8 @@ fn main() {
     println!("cargo::rerun-if-changed=assets/icon.ico");
     winresource::WindowsResource::new()
         .set_icon("assets/icon.ico")
-        .set("FileDescription", "ClipVault")
-        .set("ProductName", "ClipVault")
+        .set("FileDescription", "Pastejay")
+        .set("ProductName", "Pastejay")
         .compile()
         .expect("the icon should be added to the program");
 }

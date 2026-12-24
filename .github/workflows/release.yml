@@ -1,4 +1,4 @@
-# Pushing a tag such as v0.1.0 tests ClipVault, builds the installer and
+# Pushing a tag such as v0.1.0 tests Pastejay, builds the installer and
 # publishes it as a release.
 name: Release
 
@@ -28,4 +28,7 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME target/installer/ClipVault-Setup.exe --verify-tag --title "ClipVault $env:GITHUB_REF_NAME" --generate-notes
+        # The release notes are the tag's message, which the checkout leaves out.
+        run: |
+          git fetch --force origin "refs/tags/${env:GITHUB_REF_NAME}:refs/tags/${env:GITHUB_REF_NAME}"
+          gh release create $env:GITHUB_REF_NAME target/installer/Pastejay-Setup.exe --verify-tag --title "Pastejay $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-from-tag

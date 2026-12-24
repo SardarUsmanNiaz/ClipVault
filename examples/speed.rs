@@ -4,9 +4,9 @@
 
 use std::time::Instant;
 
-use clipvault::session::{Session, SharedStore};
-use clipvault::setup::open_history;
-use clipvault::store::NewClip;
+use pastejay::session::{Session, SharedStore};
+use pastejay::setup::open_history;
+use pastejay::store::NewClip;
 
 fn main() {
     let count: i64 = std::env::args()

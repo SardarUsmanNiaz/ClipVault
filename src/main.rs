@@ -3,27 +3,29 @@
 
 mod app;
 
-use std::time::Duration;
-
-use clipvault::watcher::running_copy;
+use pastejay::watcher::running_copy;
 
 fn main() {
-    let running = running_copy(&app::copy_name());
-    // The installer uses this before it updates or removes ClipVault, and reads
+    // The installer uses this before it updates or removes Pastejay, and reads
     // the exit code: 0 it stopped, 1 it is still running, 2 it wasn't running.
     if std::env::args().any(|argument| argument == "--quit") {
-        let code = match running {
-            Some(copy) if copy.quit(Duration::from_secs(10)) => 0,
-            Some(_) => 1,
-            None => 2,
-        };
-        std::process::exit(code);
+        let running: Vec<_> = [app::copy_name(), app::old_copy_name()]
+            .iter()
+            .filter_map(|name| running_copy(name))
+            .collect();
+        std::process::exit(if running.is_empty() {
+            2
+        } else if running.iter().all(|copy| copy.quit(app::PATIENCE)) {
+            0
+        } else {
+            1
+        });
     }
-    if running.is_some_and(|copy| copy.open()) {
+    if running_copy(&app::copy_name()).is_some_and(|copy| copy.open()) {
         return;
     }
     if let Err(error) = app::run() {
-        app::show_error(&format!("ClipVault could not start.\n\n{error}"));
+        app::show_error(&format!("Pastejay could not start.\n\n{error}"));
         std::process::exit(1);
     }
 }

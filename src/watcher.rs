@@ -28,7 +28,7 @@ use crate::source::{App, attribute};
 use crate::store::NewClip;
 
 const COMMAND_WAITING: u32 = WM_APP;
-/// Sent when ClipVault is started while it is already running.
+/// Sent when Pastejay is started while it is already running.
 const OPEN_REQUEST: u32 = WM_APP + 1;
 /// Sent by the installer, which has to replace or remove the program.
 const QUIT_REQUEST: u32 = WM_APP + 2;
@@ -41,11 +41,11 @@ const READ_ATTEMPTS: u32 = 5;
 #[derive(Debug)]
 pub enum Event {
     Copied(NewClip),
-    /// The shortcut was pressed, or ClipVault was started a second time.
+    /// The shortcut was pressed, or Pastejay was started a second time.
     Hotkey,
     /// Another app kept the clipboard locked, so a copy could not be saved.
     Missed,
-    /// The installer needs ClipVault to stop.
+    /// The installer needs Pastejay to stop.
     Quit,
 }
 
@@ -67,7 +67,7 @@ pub struct Watcher {
 }
 
 impl Watcher {
-    /// `name` is how `running_copy` finds this copy of ClipVault.
+    /// `name` is how `running_copy` finds this copy of Pastejay.
     pub fn start(name: &str, on_event: impl Fn(Event) + Send + 'static) -> Result<Self> {
         Self::start_with(name, on_event, |run| {
             std::thread::spawn(run);
@@ -141,7 +141,7 @@ impl Drop for Watcher {
     }
 }
 
-/// A ClipVault that is already running.
+/// A Pastejay that is already running.
 pub struct RunningCopy {
     window: HWND,
 }
@@ -156,7 +156,7 @@ pub fn running_copy(name: &str) -> Option<RunningCopy> {
 impl RunningCopy {
     /// Asks it to open its window. Returns whether it could be asked.
     pub fn open(&self) -> bool {
-        // Lets the other ClipVault come to the front.
+        // Lets the other Pastejay come to the front.
         // SAFETY: takes no pointers.
         let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
         self.post(OPEN_REQUEST)
